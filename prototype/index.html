@@ -1,0 +1,91 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Three layouts of the Team page, switchable via ?variant=A|B|C and ?team=<id>. -->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE: Team stats</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--ink:#1a1a1a;--mute:#666;--line:#ddd;--bar:#2b5fd9;--live:#a9bdf0}
+*{box-sizing:border-box}body{margin:0;padding:16px 16px 90px;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:760px;margin:auto}h1{margin:.2em 0;font-size:24px}h2{font-size:16px;margin:24px 0 8px}
+.mute{color:var(--mute);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+select,button{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.on{background:var(--ink);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tiles b{display:block;font-size:22px}
+.chart{position:relative;display:flex;gap:4px;align-items:flex-end;height:180px;margin-top:20px}
+.chart div{flex:1;background:var(--bar);border-radius:4px 4px 0 0;position:relative}.chart .live{background:var(--live)}
+.chart span{position:absolute;top:-18px;width:100%;text-align:center;font-size:11px}
+.chart i{position:absolute;left:0;right:0;border-top:2px dashed #d9602b}
+.labels{display:flex;gap:4px}.labels span{flex:1;text-align:center;font-size:11px;color:var(--mute)}
+table{width:100%;table-layout:auto;font-size:14px;border-collapse:collapse}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right;white-space:nowrap}.cap{background:#ffd34d;color:#000;border-radius:4px;padding:0 5px;font-size:11px;font-weight:700}
+.news{color:#b3261e;font-size:12px}
+.court{background:#e8b878;color:#1a1a1a;border-radius:14px;padding:14px;border:3px solid #fff;outline:1px solid #c9995a}
+.row{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+.p{background:#fff;border-radius:10px;padding:8px;width:128px;text-align:center}.p b{display:block}.p .big{font-size:26px;font-weight:700}
+.big-num{font-size:44px;font-weight:700;line-height:1}
+#switch{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#111;color:#fff;border-radius:99px;padding:6px;display:flex;gap:10px;align-items:center;white-space:nowrap;box-shadow:0 4px 16px #0006}
+#switch button{background:#333;color:#fff;border:0;border-radius:99px}
+</style>
+<main id="app"></main>
+<div id="switch"></div>
+<script src="data.js"></script>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = n => n == null ? '-' : Number(n).toLocaleString('en-GB');
+const q = new URLSearchParams(location.search);
+let tab = 'now';
+
+const picker = t => `<select onchange="set('team',this.value)">${DATA.map(x=>`<option value="${x.id}" ${x===t?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`;
+function chart(t){
+  const max = Math.max(...t.weeks.map(w=>w.points),1);
+  return `<div class="chart">${t.weeks.map(w=>`<div class="${w.live?'live':''}" style="height:${w.points/max*100}%"><span>${w.points}</span></div>`).join('')}<i style="bottom:${t.average/max*100}%"></i></div>
+  <div class="labels">${t.weeks.map(w=>`<span>${w.gw}${w.live?'*':''}</span>`).join('')}</div>
+  <p class="mute">Gameweek. Dashed line: average ${t.average}. * in progress.</p>`;
+}
+const capt = p => p.captain ? ' <span class="cap">C</span>' : '';
+const news = p => p.news ? `<div class="news">${esc(p.news)}</div>` : '';
+const tradeList = list => list.length ? list.map(x=>`<div>${x.date}: <b>${esc(x.in)}</b> in, ${esc(x.out)} out</div>`).join('') : '<div class="mute">No Trades.</div>';
+
+const VARIANTS = {
+A: ['Dashboard', t => `${picker(t)}<h1>${esc(t.name)}</h1>
+  <div class="tiles"><div class="card">Rank<b>${num(t.rank)}</b></div><div class="card">Points<b>${num(t.total)}</b></div><div class="card">Avg Gameweek<b>${num(t.average)}</b></div></div>
+  <h2>Points per Gameweek</h2><div class="card">${chart(t)}</div>
+  <h2>Rank at Gameweek end</h2><div class="card">${t.weeks.map(w=>`GW${w.gw}: ${num(w.rank)}`).join(' · ')}</div>
+  <h2>Current Lineup</h2><div class="card"><table><tr><th>Player</th><th class="n">Price</th><th class="n">Last</th><th class="n">Avg</th></tr>
+  ${t.lineup.map((p,i)=>`${i===0?'<tr><td colspan=4 class="mute">Starters</td></tr>':i===5?'<tr><td colspan=4 class="mute">Bench</td></tr>':''}<tr><td>${esc(p.name)}${capt(p)} <span class="mute">${p.nba} ${p.pos}</span>${news(p)}</td><td class="n">$${p.price}m</td><td class="n">${p.last}</td><td class="n">${p.avg}</td></tr>`).join('')}</table></div>
+  <h2>Trades</h2><div class="card">${tradeList(t.trades)}</div>`],
+
+B: ['Court first', t => {
+  const card = p => `<div class="p"><b>${esc(p.name)}${capt(p)}</b><span class="mute">${p.nba} · $${p.price}m</span><div class="big">${p.last}</div><span class="mute">avg ${p.avg}</span>${news(p)}</div>`;
+  const s = t.lineup.filter(p=>p.starter);
+  return `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">${DATA.map(x=>`<button class="${x===t?'on':''}" onclick="set('team',${x.id})">${esc(x.name)}</button>`).join('')}</div>
+  <p>Rank <b>${num(t.rank)}</b> · ${num(t.total)} points</p>
+  <div class="court">${[...new Set(s.map(p=>p.pos))].map(pos=>`<div class="row">${s.filter(p=>p.pos===pos).map(card).join('')}</div>`).join('')}</div>
+  <h2>Bench</h2><div class="row">${t.lineup.filter(p=>!p.starter).map(card).join('')}</div>
+  <details class="card"><summary>Points per Gameweek</summary>${chart(t)}</details>
+  <details class="card"><summary>Trades (${t.trades.length})</summary>${tradeList(t.trades)}</details>`}],
+
+C: ['Gameweek story', t => {
+  const feed = [...t.weeks].reverse().map(w=>{
+    const prev = t.weeks.find(x=>x.gw===w.gw-1), move = prev ? prev.rank - w.rank : 0;
+    return `<div class="card" style="display:flex;gap:16px"><div style="min-width:110px"><div class="mute">Gameweek ${w.gw}${w.live?' (in progress)':''}</div><div class="big-num">${w.points}</div></div>
+    <div><div>Rank ${num(w.rank)} ${move?`<b style="color:${move>0?'#1a7f37':'#b3261e'}">${move>0?'▲':'▼'} ${num(Math.abs(move))}</b>`:''}</div>
+    ${w.live?'':`<div class="mute">${w.points>=t.average?'+':''}${w.points-t.average} vs average</div>`}
+    <div class="mute">${tradeList(t.trades.filter(x=>x.gw===w.gw))}</div></div></div>`}).join('');
+  const squad = t.lineup.map(p=>`<div class="card"><b>${esc(p.name)}</b>${capt(p)} <span class="mute">${p.starter?'Starter':'Bench'} · ${p.nba} · $${p.price}m</span><div>Last ${p.last} · Avg ${p.avg}</div>${news(p)}</div>`).join('');
+  return `${picker(t)}<h1>${esc(t.name)}</h1><div class="mute">Overall rank</div><div class="big-num">${num(t.rank)}</div>
+  <p><button class="${tab==='now'?'on':''}" onclick="tab='now';render()">Gameweeks</button> <button class="${tab==='squad'?'on':''}" onclick="tab='squad';render()">Lineup</button></p>
+  ${tab==='now'?feed:squad}`}],
+};
+
+const keys = Object.keys(VARIANTS);
+const cur = () => keys.includes(q.get('variant')) ? q.get('variant') : 'A';
+function set(k,v){ q.set(k,v); history.replaceState(null,'','?'+q); render(); }
+const step = d => set('variant', keys[(keys.indexOf(cur())+d+keys.length)%keys.length]);
+function render(){
+  const t = DATA.find(x=>x.id==q.get('team')) || DATA[0];
+  app.innerHTML = VARIANTS[cur()][1](t);
+  document.getElementById('switch').innerHTML = `<button onclick="step(-1)" aria-label="Previous layout">←</button><span>${cur()}: ${VARIANTS[cur()][0]}</span><button onclick="step(1)" aria-label="Next layout">→</button>`;
+}
+addEventListener('keydown', e => { if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if(e.key==='ArrowLeft') step(-1); if(e.key==='ArrowRight') step(1); });
+render();
+</script>
