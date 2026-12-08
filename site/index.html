@@ -9,6 +9,13 @@
   select { font-size: 1rem; padding: 8px; width: 100%; }
   .tile { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin-top: 16px; }
   .tile b { display: block; font-size: 2rem; }
+  .lineup { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  .lineup th, .lineup td { padding: 6px 4px; text-align: right; border-bottom: 1px solid #eee; }
+  .lineup th:first-child, .lineup td:first-child { text-align: left; }
+  .lineup .grp { text-align: left; background: #f4f4f4; }
+  .lineup .news { color: #b00; display: block; font-size: .8rem; }
+  .lineup .nba { color: #666; font-size: .8rem; display: block; }
+  .cap { background: #222; color: #fff; border-radius: 4px; padding: 0 4px; font-size: .75rem; margin-left: 4px; }
   small { color: #666; }
 </style>
 </head>
@@ -16,6 +23,7 @@
 <select id="picker" aria-label="Team"></select>
 <h1 id="name"></h1>
 <div class="tile">Overall rank<b id="rank"></b></div>
+<table class="lineup" id="lineup"></table>
 <p><small id="updated"></small></p>
 <script>
 // Display only: all values come precomputed from data.json.
@@ -26,6 +34,27 @@ fetch("data.json").then(r => r.json()).then(data => {
     const t = data.teams[picker.value];
     document.getElementById("name").textContent = t.name;
     document.getElementById("rank").textContent = t.rank.toLocaleString("en-GB");
+    showLineup(t);
+  };
+  const showLineup = t => {
+    const tbl = document.getElementById("lineup");
+    tbl.innerHTML = "";
+    if (!t.lineup) return;
+    const cell = (tr, text, tag = "td") => { const c = document.createElement(tag); c.textContent = text; tr.append(c); return c; };
+    const head = tbl.insertRow();
+    ["Player", "Price", "Last", "Avg"].forEach(h => cell(head, h, "th"));
+    [["Starters", t.lineup.starters], ["Bench", t.lineup.bench]].forEach(([label, ps]) => {
+      const g = cell(tbl.insertRow(), label); g.colSpan = 4; g.className = "grp";
+      ps.forEach(p => {
+        const tr = tbl.insertRow();
+        const c = cell(tr, p.name);
+        if (p.captain) { const b = document.createElement("span"); b.className = "cap"; b.textContent = "C"; c.append(b); }
+        const sub = (cls, text) => { const d = document.createElement("span"); d.className = cls; d.textContent = text; c.append(d); };
+        sub("nba", p.nba_team);
+        if (p.news) sub("news", p.news);
+        cell(tr, p.price.toFixed(1)); cell(tr, p.last.toFixed(1)); cell(tr, p.avg.toFixed(1));
+      });
+    });
   };
   picker.onchange = show;
   show();
