@@ -153,5 +153,128 @@ class Trades(unittest.TestCase):
         self.assertEqual(self.build(odd)[0]["player_in"], "Player 99999")
 
 
+def gameday_events():
+    return [
+        {"id": 1, "name": "Gameweek 1 - Day 1", "finished": True},
+        {"id": 2, "name": "Gameweek 1 - Day 2", "finished": True},
+        {"id": 3, "name": "Gameweek 2 - Day 1", "finished": True},
+        {"id": 4, "name": "Gameweek 2 - Day 2", "finished": False},
+    ]
+
+
+def day(event, points, cost=0, value=1000):
+    return {"event": event, "points": points, "event_transfers_cost": cost, "value": value}
+
+
+class Records(unittest.TestCase):
+    def build(self, rows):
+        entry = json.loads((FIX / "entry-12113.json").read_text())
+        data = build_page_data({"12113": entry}, "x", histories={"12113": {"current": rows}}, events=gameday_events())
+        return data["teams"][0]["records"]
+
+    def test_best_and_worst_finished_gameday_scaled_down(self):
+        r = self.build([day(1, 500), day(2, 900), day(3, 100)])
+        self.assertEqual(r["best"], {"name": "GW1 day 2", "points": 90.0})
+        self.assertEqual(r["worst"], {"name": "GW2 day 1", "points": 10.0})
+
+    def test_points_are_net_of_trade_cost(self):
+        r = self.build([day(1, 500), day(2, 900, cost=600)])
+        self.assertEqual(r["worst"], {"name": "GW1 day 2", "points": 30.0})
+
+    def test_in_progress_gameday_is_ignored(self):
+        r = self.build([day(1, 500), day(4, 5)])
+        self.assertEqual(r["worst"]["points"], 50.0)
+
+    def test_rows_out_of_order_still_pick_earliest_on_a_tie(self):
+        r = self.build([day(2, 500), day(1, 500)])
+        self.assertEqual(r["best"]["name"], "GW1 day 1")
+
+    def test_none_before_any_gameday_finishes(self):
+        self.assertIsNone(self.build([day(4, 5)]))
+
+
+class TeamValue(unittest.TestCase):
+    def build(self, rows):
+        entry = json.loads((FIX / "entry-12113.json").read_text())
+        data = build_page_data({"12113": entry}, "x", histories={"12113": {"current": rows}}, events=gameday_events())
+        return data["teams"][0]["values"]
+
+    def test_value_is_last_gameday_of_each_gameweek_scaled_down(self):
+        rows = [day(1, 0, value=1000), day(2, 0, value=1012), day(3, 0, value=1020), day(4, 0, value=1031)]
+        self.assertEqual(self.build(rows), [{"gameweek": 1, "value": 101.2}, {"gameweek": 2, "value": 103.1}])
+
+    def test_rows_out_of_order_use_latest_gameday(self):
+        rows = [day(2, 0, value=1012), day(1, 0, value=1000)]
+        self.assertEqual(self.build(rows), [{"gameweek": 1, "value": 101.2}])
+
+    def test_row_without_value_is_skipped(self):
+        rows = [day(1, 0, value=1000), {"event": 2, "points": 0, "event_transfers_cost": 0}]
+        self.assertEqual(self.build(rows), [{"gameweek": 1, "value": 100.0}])
+
+
+class Schedule(unittest.TestCase):
+    def setUp(self):
+        load = lambda n: json.loads((FIX / n).read_text())
+        self.bootstrap = load("bootstrap-lineup.json")
+        self.entry = load("entry-12113.json")
+        self.picks = {"12113": load("picks-lineup.json")}
+        self.live = load("live-lineup.json")
+        self.short = {t["short_name"]: t["id"] for t in self.bootstrap["teams"]}
+        self.bootstrap["events"] = [
+            {"id": 1, "name": "Gameweek 1 - Day 1", "finished": True, "deadline_time": "2026-12-07T00:00:00Z"},
+            {"id": 2, "name": "Gameweek 1 - Day 2", "finished": False, "deadline_time": "2026-12-09T00:30:00Z"},
+            {"id": 3, "name": "Gameweek 1 - Day 3", "finished": False},
+        ]
+
+    def build(self, fixtures):
+        data = build_page_data({"12113": self.entry}, "x", bootstrap=self.bootstrap, live=self.live,
+                               picks=self.picks, fixtures=fixtures)
+        return data, {p["name"]: p for p in data["teams"][0]["lineup"]["starters"]}
+
+    def fixture(self, event, home, away):
+        return {"event": event, "team_h": self.short[home], "team_a": self.short[away]}
+
+    def test_days_are_unfinished_gamedays_in_new_york_time(self):
+        data, _ = self.build([])
+        self.assertEqual(data["days"], ["Tue 8 Dec", "GW1 day 3"])  # 00:30Z is still the 8th in New York
+
+    def test_home_shows_opponent_away_shows_at_opponent_and_no_game_is_blank(self):
+        _, players = self.build([self.fixture(2, "DEN", "GSW")])
+        self.assertEqual(players["N.Jokic"]["next"], ["GSW", ""])
+        self.assertEqual(players["Y.Lendeborg"]["next"], ["@DEN", ""])
+        self.assertEqual(players["T.Young"]["next"], ["", ""])
+
+    def test_finished_gameday_fixtures_are_not_shown(self):
+        _, players = self.build([self.fixture(1, "DEN", "GSW")])
+        self.assertEqual(players["N.Jokic"]["next"], ["", ""])
+
+    def test_only_next_seven_gamedays(self):
+        self.bootstrap["events"] += [{"id": i, "name": f"Gameweek 2 - Day {i}", "finished": False} for i in range(4, 12)]
+        data, players = self.build([])
+        self.assertEqual(len(data["days"]), 7)
+        self.assertEqual(len(players["N.Jokic"]["next"]), 7)
+
+    def test_no_fixtures_means_no_schedule(self):
+        data = build_page_data({"12113": self.entry}, "x", bootstrap=self.bootstrap, live=self.live, picks=self.picks)
+        self.assertNotIn("days", data)
+        self.assertNotIn("next", data["teams"][0]["lineup"]["starters"][0])
+
+    def test_fixture_with_unknown_nba_team_or_no_gameday_is_ignored(self):
+        _, players = self.build([{"event": 2, "team_h": 999, "team_a": self.short["GSW"]},
+                                 {"event": None, "team_h": self.short["DEN"], "team_a": self.short["GSW"]}])
+        self.assertEqual(players["N.Jokic"]["next"], ["", ""])
+
+
+class ValueForMoney(unittest.TestCase):
+    def test_season_average_divided_by_price(self):
+        load = lambda n: json.loads((FIX / n).read_text())
+        data = build_page_data({"12113": load("entry-12113.json")}, "x", bootstrap=load("bootstrap-lineup.json"),
+                               live=load("live-lineup.json"), picks={"12113": load("picks-lineup.json")})
+        lineup = data["teams"][0]["lineup"]
+        by_name = {p["name"]: p for p in lineup["starters"] + lineup["bench"]}
+        self.assertEqual(by_name["N.Jokic"]["value_for_money"], 2.65)  # 60.6 / 22.9
+        self.assertEqual(by_name["D.Acuff Jr."]["value_for_money"], 5.21)  # 45.3 / 8.7
+
+
 if __name__ == "__main__":
     unittest.main()

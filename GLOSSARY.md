@@ -29,3 +29,9 @@ The starter whose points are multiplied.
 **Trade**:
 Swapping one player out of the team for another. The API calls it a "transfer".
 _Avoid_: Transfer
+
+**Team value**:
+Squad value plus bank, at the end of a gameweek.
+
+**Value for money**:
+A player's season average points divided by current price.

@@ -24,6 +24,7 @@ if __name__ == "__main__":
         (out / f"history-{i}.json").write_bytes(get(f"/entry/{i}/history/"))
         (out / f"entry-{i}-transfers.json").write_bytes(get(f"/entry/{i}/transfers/"))
     # Lineup: last finished Gameday (not event_points, which tracks the current Gameday)
+    (out / "fixtures.json").write_bytes(get("/fixtures/"))
     boot = get("/bootstrap-static/")
     (out / "bootstrap-static.json").write_bytes(boot)
     n = last_finished_gameday(json.loads(boot))

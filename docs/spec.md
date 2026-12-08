@@ -17,6 +17,10 @@ Pick one team and see its data. No comparison between teams.
 - Points per gameweek as a bar chart with an average line. The current gameweek is marked as in progress.
 - Current lineup: starter or bench, captain, NBA team, price, last gameday points, season average, injury news.
 - Trades: date, player in, player out. A plain list.
+- Three tabs: Overview, Lineup, Next games.
+- Overview: rank, total points, best and worst finished Gameday, points per Gameweek chart, Team value line chart.
+- Lineup also shows value for money (season average points divided by price) and the Trades list.
+- Next games: grid of each Lineup player's opponent for the next 7 Gamedays, with a count of players playing each day.
 
 ## Data and hosting
 
@@ -35,6 +39,7 @@ Base `https://nbafantasy.nba.com/api`.
 | `/entry/{id}/history/` | points per gameday |
 | `/entry/{id}/event/{gameday}/picks/` | lineup |
 | `/entry/{id}/transfers/` | trades |
+| `/fixtures/` | opponents for the next Gamedays |
 
 ## To verify during the build
 
