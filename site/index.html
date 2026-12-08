@@ -111,6 +111,7 @@
 </section>
 <p><small id="updated"></small></p>
 <script>
+  const whole = v => Number.isInteger(v) ? String(v) : v.toFixed(1); // points are whole today; keep a decimal if one ever appears
 // Display only: all values come precomputed from data.json.
 fetch("data.json").then(r => r.json()).then(data => {
   const picker = document.getElementById("picker");
@@ -152,7 +153,7 @@ fetch("data.json").then(r => r.json()).then(data => {
         const sub = (cls, text) => { const d = document.createElement("span"); d.className = cls; d.textContent = text; c.append(d); };
         sub("nba", p.nba_team);
         if (p.news) sub("news", p.news);
-        cell(tr, p.price.toFixed(1)); cell(tr, whole(p.total)); cell(tr, p.last.toFixed(1)); cell(tr, p.avg.toFixed(1));
+        cell(tr, p.price.toFixed(1)); cell(tr, whole(p.total)); cell(tr, whole(p.last)); cell(tr, p.avg.toFixed(1));
         cell(tr, p.value_for_money.toFixed(2));
       });
     });
@@ -161,7 +162,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("records").hidden = !t.records;
     if (!t.records) return;
     for (const k of ["best", "worst"]) {
-      document.getElementById(k).textContent = t.records[k].points.toFixed(1);
+      document.getElementById(k).textContent = whole(t.records[k].points);
       document.getElementById(k + "-name").textContent = t.records[k].name;
     }
   };
@@ -182,7 +183,6 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("value-now").textContent = vs.at(-1).toFixed(1);
     document.getElementById("value-range").textContent = `Start ${vs[0].toFixed(1)}, low ${lo.toFixed(1)}, high ${hi.toFixed(1)}.`;
   };
-  const whole = v => Number.isInteger(v) ? String(v) : v.toFixed(1); // points are whole today; keep a decimal if one ever appears
   const gwPicker = document.getElementById("gw-picker");
   let breakdown = [];
   const showScores = weeks => {
