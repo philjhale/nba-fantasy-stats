@@ -16,6 +16,8 @@
   .lineup .news { color: #b00; display: block; font-size: .8rem; }
   .lineup .nba { color: #666; font-size: .8rem; display: block; }
   .cap { background: #222; color: #fff; border-radius: 4px; padding: 0 4px; font-size: .75rem; margin-left: 4px; }
+  #trades { list-style: none; padding: 0; margin: 0; }
+  #trades li { padding: 8px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
   small { color: #666; }
 </style>
 </head>
@@ -24,6 +26,11 @@
 <h1 id="name"></h1>
 <div class="tile">Overall rank<b id="rank"></b></div>
 <table class="lineup" id="lineup"></table>
+<section id="trades-section">
+  <h2>Trades</h2>
+  <ul id="trades"></ul>
+  <p id="no-trades" hidden>No Trades yet.</p>
+</section>
 <p><small id="updated"></small></p>
 <script>
 // Display only: all values come precomputed from data.json.
@@ -35,6 +42,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("name").textContent = t.name;
     document.getElementById("rank").textContent = t.rank.toLocaleString("en-GB");
     showLineup(t);
+    showTrades(t.trades || []);
   };
   const showLineup = t => {
     const tbl = document.getElementById("lineup");
@@ -55,6 +63,15 @@ fetch("data.json").then(r => r.json()).then(data => {
         cell(tr, p.price.toFixed(1)); cell(tr, p.last.toFixed(1)); cell(tr, p.avg.toFixed(1));
       });
     });
+  };
+  const showTrades = trades => {
+    const ul = document.getElementById("trades");
+    ul.replaceChildren(...trades.map(tr => {
+      const li = document.createElement("li");
+      li.textContent = `${tr.date}: ${tr.player_in} in, ${tr.player_out} out`;
+      return li;
+    }));
+    document.getElementById("no-trades").hidden = trades.length > 0;
   };
   picker.onchange = show;
   show();
