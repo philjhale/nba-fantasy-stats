@@ -40,16 +40,21 @@
   .tile b.small { font-size: 1.6rem; }
   .note { color: #555; font-size: .85rem; margin: 12px 0 0; }
   .note b { color: #222; }
+  .legend { list-style: none; padding: 0; margin: 12px 0 0; color: #555; font-size: .85rem; }
+  .legend li { padding: 3px 0; }
   #value-chart text { font-size: 8px; fill: #666; text-anchor: middle; }
   #value-chart text.val { fill: #222; font-weight: 700; }
   .scroll, .fixtures { overflow-x: auto; margin-top: 16px; }
   .scores { border-collapse: collapse; width: 100%; font-size: .75rem; white-space: nowrap; }
   .scores th, .scores td { padding: 6px 3px; text-align: right; border-bottom: 1px solid #eee; }
-  .scores th:first-child, .scores td:first-child { text-align: left; position: sticky; left: 0; background: #fff; max-width: 5rem; overflow: hidden; text-overflow: ellipsis; }
+  .scores th:first-child, .scores td:first-child { text-align: left; position: sticky; left: 0; background: #fff; max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; }
   .scores td.bench { color: #999; font-style: italic; }
   .scores td.out { color: #ccc; }
   .scores td.tot, .scores th.tot { font-weight: 700; border-left: 1px solid #ccc; }
   .scores tfoot th { border-top: 2px solid #ccc; }
+  .scores .mv { display: block; font-size: .6rem; font-weight: 700; }
+  .scores .mv.in { color: #1e7d32; }
+  .scores .mv.outp { color: #b00; }
   .scores .cap { margin-left: 1px; padding: 0 3px; font-size: .6rem; }
   .gwsum { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0 0; }
   .gwsum div { flex: 1 1 6rem; border: 1px solid #ccc; border-radius: 8px; padding: 8px 12px; }
@@ -101,9 +106,15 @@
   <select id="gw-picker" aria-label="Gameweek"></select>
   <div class="gwsum" id="gw-summary"></div>
   <div class="scroll"><table class="scores" id="scores"></table></div>
-  <p class="note">Each column is a Gameday. Starters show points counted. The Captain (C) scores double. Captain is set per Gameweek.
-    <i>Grey italic</i> is a bench player: points scored but not counted. A dash means not on the Team that day.
-    Day score is net of Trade cost. Scroll sideways if the table is wider than the screen.</p>
+  <ul class="legend">
+    <li>Each column is a Gameday (D1, D2 ...).</li>
+    <li><b>C</b>: Captain, scores double. Set per Gameweek.</li>
+    <li><b style="color:#1e7d32">In D3</b>: Traded in, on the Team from Gameday 3.</li>
+    <li><b style="color:#b00">Out D3</b>: Traded out, off the Team from Gameday 3.</li>
+    <li>Starters show points counted. <i style="color:#999">Grey italic</i> is a bench player: scored but not counted.</li>
+    <li>A dash means not on the Team that day.</li>
+    <li>Day score is net of Trade cost.</li>
+  </ul>
 </section>
 <section role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden>
   <p><small>Opponent for each player over the next Gamedays. @ is an away game. Dates are US Eastern.</small></p>
@@ -221,6 +232,11 @@ fetch("data.json").then(r => r.json()).then(data => {
       const tr = body.insertRow();
       const name = cell(tr, r.name);
       if (r.captain) { const b = document.createElement("span"); b.className = "cap"; b.textContent = "C"; name.append(b); }
+      const seen = w.days.map((_, di) => !!r.days[di]);
+      const first = seen.indexOf(true), last = seen.lastIndexOf(true);
+      const mv = (text, cls) => { const m = document.createElement("span"); m.className = "mv " + cls; m.textContent = text; name.append(m); };
+      if (first > 0) mv("In D" + w.days[first].day, "in");
+      if (last < w.days.length - 1) mv("Out D" + w.days[last + 1].day, "outp");
       w.days.forEach((_, di) => {
         const p = r.days[di];
         if (!p) return cell(tr, "-", "td", "out");
