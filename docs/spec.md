@@ -21,7 +21,7 @@ Pick one team and see its data. No comparison between teams.
 ## Data and hosting
 
 - Public repo `philjhale/nba-fantasy-stats`, published with GitHub Pages.
-- GitHub Action runs daily at 07:00 UK time and on manual "Run workflow".
+- GitHub Action runs daily at 07:00 UK time, on every push to `main`, and on manual "Run workflow".
 - A standard-library Python script fetches the data. The page is a single static file.
 
 ## API (unofficial, no login)
