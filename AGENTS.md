@@ -11,3 +11,11 @@ The five default triage labels. See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 Single-context. See `docs/agents/domain.md`.
+
+### API facts
+
+x10 values, Trade cost, last Gameday points: `docs/api-notes.md`. Read before touching `src/fetch.py` or `src/transform.py`.
+
+### Previewing the page
+
+Preview the page: `.claude/launch.json` config `site`; build `site/data.json` first with `python3 -m src.fetch raw && python3 -m src.transform raw site/data.json`.
