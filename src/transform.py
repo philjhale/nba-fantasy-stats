@@ -6,8 +6,14 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 
+def x10(v):
+    """The API stores points, price and averages x10."""
+    return round(float(v) / 10, 1)
+
+
 def last_finished_gameday(bootstrap):
-    return max(e["id"] for e in bootstrap["events"] if e["finished"])
+    """Id of the last finished Gameday, or None at season start."""
+    return max((e["id"] for e in bootstrap["events"] if e["finished"]), default=None)
 
 
 def build_lineup(picks, bootstrap, live):
@@ -22,9 +28,9 @@ def build_lineup(picks, bootstrap, live):
             "name": p["web_name"],
             "captain": pick["is_captain"],
             "nba_team": nba[p["team"]],
-            "price": p["now_cost"] / 10,
-            "last": last[p["id"]] / 10,
-            "avg": round(float(p["points_per_game"]) / 10, 1),
+            "price": x10(p["now_cost"]),
+            "last": x10(last.get(p["id"], 0)),
+            "avg": x10(p["points_per_game"]),
             "news": p["news"],
         })
     return out
@@ -35,13 +41,13 @@ def gameweeks(history, events):
     number = {e["id"]: int(e["name"].split()[1]) for e in events}
     unfinished = {number[e["id"]] for e in events if not e["finished"]}
     by_week = {}
-    for g in history["current"]:
+    for g in sorted(history["current"], key=lambda g: g["event"]):
         by_week.setdefault(number[g["event"]], []).append(g)
     return [
         {
             "gameweek": n,
             # API `points` is gross; the running total_points deducts event_transfers_cost.
-            "points": sum(g["points"] - g["event_transfers_cost"] for g in days) / 10,
+            "points": x10(sum(g["points"] - g["event_transfers_cost"] for g in days)),
             "rank": days[-1]["overall_rank"],
             "in_progress": n in unfinished,
         }
@@ -82,6 +88,7 @@ def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=N
         weeks = gameweeks(histories[key], events)
         done = [w["points"] for w in weeks if not w["in_progress"]]
         team["gameweeks"] = weeks
+        team["total_points"] = round(sum(w["points"] for w in weeks), 1)
         team["average_points"] = round(sum(done) / len(done), 1) if done else None
     if transfers is not None:
         for t, key in zip(teams, raw_entries):
@@ -97,8 +104,9 @@ if __name__ == "__main__":
     load = lambda f: json.loads((raw_dir / f).read_text())
     transfers = {str(i): load(f"entry-{i}-transfers.json") for i in TEAM_IDS}
     boot = load("bootstrap-static.json")
-    live = load(f"event-{last_finished_gameday(boot)}-live.json")
-    picks = {str(i): load(f"picks-{i}.json") for i in TEAM_IDS}
+    n = last_finished_gameday(boot)
+    live = load(f"event-{n}-live.json") if n else None
+    picks = {str(i): load(f"picks-{i}.json") for i in TEAM_IDS} if n else None  # None at season start: no Lineup
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     histories = {str(i): load(f"history-{i}.json") for i in TEAM_IDS}
     out.write_text(json.dumps(build_page_data(raw, now, transfers, boot, live, picks, histories, boot["events"])))

@@ -61,6 +61,19 @@ class Lineup(unittest.TestCase):
         self.assertEqual(self.by_name["Y.Lendeborg"]["last"], 25.0)
         self.assertEqual(self.by_name["N.Jokic"]["last"], 0.0)
 
+    def test_player_missing_from_live_data_scores_zero(self):
+        load = lambda n: json.loads((FIX / n).read_text())
+        live = load("live-lineup.json")
+        live["elements"] = [e for e in live["elements"] if e["id"] != self.by_name_id("Y.Lendeborg")]
+        data = build_page_data({"12113": load("entry-12113.json")}, "x", bootstrap=load("bootstrap-lineup.json"),
+                               live=live, picks={"12113": load("picks-lineup.json")})
+        starters = {p["name"]: p for p in data["teams"][0]["lineup"]["starters"]}
+        self.assertEqual(starters["Y.Lendeborg"]["last"], 0.0)
+
+    def by_name_id(self, web_name):
+        boot = json.loads((FIX / "bootstrap-lineup.json").read_text())
+        return next(e["id"] for e in boot["elements"] if e["web_name"] == web_name)
+
     def test_injury_news_only_when_present(self):
         self.assertEqual(self.by_name["Q.Jackson"]["news"], "Foot expected back 2027-02-26")
         self.assertEqual(self.by_name["N.Jokic"]["news"], "")
@@ -72,10 +85,9 @@ class Lineup(unittest.TestCase):
 
 class PointsPerGameweek(unittest.TestCase):
     def setUp(self):
-        entry = json.loads((FIX / "entry-12113.json").read_text())
+        self.entry = json.loads((FIX / "entry-12113.json").read_text())
         self.history = json.loads((FIX / "history-12113.json").read_text())
         self.events = json.loads((FIX / "events.json").read_text())
-        self.entry = entry
 
     def build(self, history=None):
         data = build_page_data(
@@ -103,9 +115,17 @@ class PointsPerGameweek(unittest.TestCase):
         h = {"current": [dict(self.history["current"][0], event=1, points=1160, event_transfers_cost=600)]}
         self.assertEqual(self.build(h)["gameweeks"][0]["points"], 56.0)
 
+    def test_total_points_sum_all_gameweeks_including_in_progress(self):
+        self.assertEqual(self.build()["total_points"], 5271)  # 583+763+641+760+814+778+907+25
+
+    def test_rank_ignores_history_order(self):
+        h = {"current": list(reversed(self.history["current"]))}
+        self.assertEqual([g["rank"] for g in self.build(h)["gameweeks"]][-3:], [32400, 26767, 27247])
+
     def test_average_is_none_with_no_completed_gameweek(self):
         h = {"current": self.history["current"][-1:]}
         self.assertIsNone(self.build(h)["average_points"])
+
 
 class Trades(unittest.TestCase):
     def setUp(self):
