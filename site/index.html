@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NBA Fantasy Team Stats</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; }
+  select { font-size: 1rem; padding: 8px; width: 100%; }
+  .tile { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin-top: 16px; }
+  .tile b { display: block; font-size: 2rem; }
+  small { color: #666; }
+</style>
+</head>
+<body>
+<select id="picker" aria-label="Team"></select>
+<h1 id="name"></h1>
+<div class="tile">Overall rank<b id="rank"></b></div>
+<p><small id="updated"></small></p>
+<script>
+// Display only: all values come precomputed from data.json.
+fetch("data.json").then(r => r.json()).then(data => {
+  const picker = document.getElementById("picker");
+  data.teams.forEach((t, i) => picker.add(new Option(t.name, i)));
+  const show = () => {
+    const t = data.teams[picker.value];
+    document.getElementById("name").textContent = t.name;
+    document.getElementById("rank").textContent = t.rank.toLocaleString("en-GB");
+  };
+  picker.onchange = show;
+  show();
+  document.getElementById("updated").textContent =
+    "Last updated " + new Date(data.updated).toLocaleString("en-GB", { timeZone: "Europe/London", dateStyle: "medium", timeStyle: "short" });
+});
+</script>
+</body>
+</html>

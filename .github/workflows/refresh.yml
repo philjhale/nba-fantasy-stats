@@ -1,0 +1,36 @@
+name: Refresh and deploy
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+      timezone: 'Europe/London'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Unit tests
+        run: python3 -m unittest
+      - name: Fetch raw API responses
+        run: python3 -m src.fetch raw
+      - name: Transform to page data
+        run: python3 -m src.transform raw site/data.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
