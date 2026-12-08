@@ -16,6 +16,8 @@
   .avg { position: absolute; left: 0; right: 0; border-top: 2px dashed #c0392b; pointer-events: none; }
   .axis { display: flex; gap: 4px; font-size: .7rem; text-align: center; }
   .axis span { flex: 1; min-width: 0; }
+  #trades { list-style: none; padding: 0; margin: 0; }
+  #trades li { padding: 8px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
   small { color: #666; }
 </style>
 </head>
@@ -27,6 +29,11 @@
   <div class="chart" id="chart" style="margin-top:24px"></div><div class="axis" id="axis"></div>
   <small id="avg"></small></div>
 <div class="tile" id="rank-tile"><b style="font-size:1rem">Rank at Gameweek end</b><small id="ranks"></small></div>
+<section id="trades-section">
+  <h2>Trades</h2>
+  <ul id="trades"></ul>
+  <p id="no-trades" hidden>No Trades yet.</p>
+</section>
 <p><small id="updated"></small></p>
 <script>
 // Display only: all values come precomputed from data.json.
@@ -46,6 +53,16 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("axis").innerHTML = gws.map(g => `<span>${g.gameweek}${g.in_progress ? "*" : ""}</span>`).join("");
     document.getElementById("avg").textContent = (t.average_points == null ? "" : "Dashed line: average " + t.average_points + " (completed Gameweeks). ") + "* in progress";
     document.getElementById("ranks").textContent = gws.map(g => "GW" + g.gameweek + ": " + g.rank.toLocaleString("en-GB")).join(" · ");
+    showTrades(t.trades || []);
+  };
+  const showTrades = trades => {
+    const ul = document.getElementById("trades");
+    ul.replaceChildren(...trades.map(tr => {
+      const li = document.createElement("li");
+      li.textContent = `${tr.date}: ${tr.player_in} in, ${tr.player_out} out`;
+      return li;
+    }));
+    document.getElementById("no-trades").hidden = trades.length > 0;
   };
   picker.onchange = show;
   show();

@@ -19,4 +19,5 @@ if __name__ == "__main__":
     for i in TEAM_IDS:
         (out / f"entry-{i}.json").write_bytes(get(f"/entry/{i}/"))
         (out / f"history-{i}.json").write_bytes(get(f"/entry/{i}/history/"))
+        (out / f"entry-{i}-transfers.json").write_bytes(get(f"/entry/{i}/transfers/"))
     (out / "bootstrap-static.json").write_bytes(get("/bootstrap-static/"))
