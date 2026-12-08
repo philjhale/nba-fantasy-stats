@@ -7,6 +7,8 @@
 <style>
   body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; }
   select { font-size: 1rem; padding: 8px; width: 100%; }
+  .tiles { display: flex; gap: 12px; }
+  .tiles .tile { flex: 1; }
   .tile { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin-top: 16px; }
   .tile b { display: block; font-size: 2rem; }
   .lineup { width: 100%; border-collapse: collapse; margin-top: 16px; }
@@ -31,12 +33,13 @@
 <body>
 <select id="picker" aria-label="Team"></select>
 <h1 id="name"></h1>
-<div class="tile">Overall rank<b id="rank"></b></div>
-<table class="lineup" id="lineup"></table>
+<div class="tiles"><div class="tile">Overall rank<b id="rank"></b></div>
+<div class="tile">Total points<b id="total"></b></div></div>
 <div class="tile" id="points-tile"><b style="font-size:1rem">Points per Gameweek</b>
   <div class="chart" id="chart" style="margin-top:24px"></div><div class="axis" id="axis"></div>
   <small id="avg"></small></div>
 <div class="tile" id="rank-tile"><b style="font-size:1rem">Rank at Gameweek end</b><small id="ranks"></small></div>
+<table class="lineup" id="lineup"></table>
 <section id="trades-section">
   <h2>Trades</h2>
   <ul id="trades"></ul>
@@ -52,6 +55,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     const t = data.teams[picker.value];
     document.getElementById("name").textContent = t.name;
     document.getElementById("rank").textContent = t.rank.toLocaleString("en-GB");
+    document.getElementById("total").textContent = t.total_points == null ? "" : t.total_points.toLocaleString("en-GB");
     showLineup(t);
     const gws = t.gameweeks || [];
     const max = Math.max(1, ...gws.map(g => g.points), t.average_points || 0);
@@ -61,7 +65,7 @@ fetch("data.json").then(r => r.json()).then(data => {
       (t.average_points == null ? "" : `<div class="avg" style="bottom:${pct(t.average_points)}"></div>`);
     document.getElementById("axis").innerHTML = gws.map(g => `<span>${g.gameweek}${g.in_progress ? "*" : ""}</span>`).join("");
     document.getElementById("avg").textContent = (t.average_points == null ? "" : "Dashed line: average " + t.average_points + " (completed Gameweeks). ") + "* in progress";
-    document.getElementById("ranks").textContent = gws.map(g => "GW" + g.gameweek + ": " + g.rank.toLocaleString("en-GB")).join(" · ");
+    document.getElementById("ranks").textContent = gws.map(g => "Gameweek " + g.gameweek + (g.in_progress ? " (in progress)" : "") + ": " + g.rank.toLocaleString("en-GB")).join(" · ");
     showTrades(t.trades || []);
   };
   const showLineup = t => {

@@ -4,6 +4,8 @@ import sys
 import urllib.request
 from pathlib import Path
 
+from src.transform import last_finished_gameday
+
 BASE = "https://nbafantasy.nba.com/api"
 TEAM_IDS = [12113, 37748, 21828]
 
@@ -24,7 +26,8 @@ if __name__ == "__main__":
     # Lineup: last finished Gameday (not event_points, which tracks the current Gameday)
     boot = get("/bootstrap-static/")
     (out / "bootstrap-static.json").write_bytes(boot)
-    n = max(e["id"] for e in json.loads(boot)["events"] if e["finished"])
-    (out / f"event-{n}-live.json").write_bytes(get(f"/event/{n}/live/"))
-    for i in TEAM_IDS:
-        (out / f"picks-{i}.json").write_bytes(get(f"/entry/{i}/event/{n}/picks/"))
+    n = last_finished_gameday(json.loads(boot))
+    if n:  # none finished at season start: skip the Lineup
+        (out / f"event-{n}-live.json").write_bytes(get(f"/event/{n}/live/"))
+        for i in TEAM_IDS:
+            (out / f"picks-{i}.json").write_bytes(get(f"/entry/{i}/event/{n}/picks/"))
