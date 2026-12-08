@@ -14,7 +14,7 @@ Users: family members.
 
 Pick one team and see its data. No comparison between teams.
 
-- Points per gameweek as a bar chart with an average line, plus overall rank at week end. The current gameweek is marked as in progress.
+- Points per gameweek as a bar chart with an average line. The current gameweek is marked as in progress.
 - Current lineup: starter or bench, captain, NBA team, price, last gameday points, season average, injury news.
 - Trades: date, player in, player out. A plain list.
 

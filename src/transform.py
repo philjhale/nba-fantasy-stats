@@ -37,18 +37,17 @@ def build_lineup(picks, bootstrap, live):
 
 
 def gameweeks(history, events):
-    """Points (/10, net of Trade cost) and rank per Gameweek. history: /entry/{id}/history/; events: bootstrap-static events."""
+    """Points (/10, net of Trade cost) per Gameweek. history: /entry/{id}/history/; events: bootstrap-static events."""
     number = {e["id"]: int(e["name"].split()[1]) for e in events}
     unfinished = {number[e["id"]] for e in events if not e["finished"]}
     by_week = {}
-    for g in sorted(history["current"], key=lambda g: g["event"]):
+    for g in history["current"]:
         by_week.setdefault(number[g["event"]], []).append(g)
     return [
         {
             "gameweek": n,
             # API `points` is gross; the running total_points deducts event_transfers_cost.
             "points": x10(sum(g["points"] - g["event_transfers_cost"] for g in days)),
-            "rank": days[-1]["overall_rank"],
             "in_progress": n in unfinished,
         }
         for n, days in sorted(by_week.items())

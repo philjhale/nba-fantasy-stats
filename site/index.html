@@ -38,7 +38,6 @@
 <div class="tile" id="points-tile"><b style="font-size:1rem">Points per Gameweek</b>
   <div class="chart" id="chart" style="margin-top:24px"></div><div class="axis" id="axis"></div>
   <small id="avg"></small></div>
-<div class="tile" id="rank-tile"><b style="font-size:1rem">Rank at Gameweek end</b><small id="ranks"></small></div>
 <table class="lineup" id="lineup"></table>
 <section id="trades-section">
   <h2>Trades</h2>
@@ -65,7 +64,6 @@ fetch("data.json").then(r => r.json()).then(data => {
       (t.average_points == null ? "" : `<div class="avg" style="bottom:${pct(t.average_points)}"></div>`);
     document.getElementById("axis").innerHTML = gws.map(g => `<span>${g.gameweek}${g.in_progress ? "*" : ""}</span>`).join("");
     document.getElementById("avg").textContent = (t.average_points == null ? "" : "Dashed line: average " + t.average_points + " (completed Gameweeks). ") + "* in progress";
-    document.getElementById("ranks").textContent = gws.map(g => "Gameweek " + g.gameweek + (g.in_progress ? " (in progress)" : "") + ": " + g.rank.toLocaleString("en-GB")).join(" · ");
     showTrades(t.trades || []);
   };
   const showLineup = t => {

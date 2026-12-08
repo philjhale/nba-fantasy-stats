@@ -100,10 +100,6 @@ class PointsPerGameweek(unittest.TestCase):
         self.assertEqual([g["points"] for g in gws], [583, 763, 641, 760, 814, 778, 907, 25])
         self.assertEqual([g["gameweek"] for g in gws], list(range(1, 9)))
 
-    def test_rank_is_overall_rank_after_last_gameday_of_gameweek(self):
-        gws = self.build()["gameweeks"]
-        self.assertEqual([g["rank"] for g in gws][-3:], [32400, 26767, 27247])
-
     def test_only_unfinished_gameweek_is_in_progress(self):
         gws = self.build()["gameweeks"]
         self.assertEqual([g["in_progress"] for g in gws], [False] * 7 + [True])
@@ -117,10 +113,6 @@ class PointsPerGameweek(unittest.TestCase):
 
     def test_total_points_sum_all_gameweeks_including_in_progress(self):
         self.assertEqual(self.build()["total_points"], 5271)  # 583+763+641+760+814+778+907+25
-
-    def test_rank_ignores_history_order(self):
-        h = {"current": list(reversed(self.history["current"]))}
-        self.assertEqual([g["rank"] for g in self.build(h)["gameweeks"]][-3:], [32400, 26767, 27247])
 
     def test_average_is_none_with_no_completed_gameweek(self):
         h = {"current": self.history["current"][-1:]}
