@@ -87,8 +87,10 @@
 </section>
 <section role="tabpanel" id="panel-lineup" aria-labelledby="tab-lineup" hidden>
   <table class="lineup" id="lineup"></table>
-  <p class="note"><b>Total</b> is the player's season points so far. <b>Last</b> is points in the last finished Gameday. <b>Avg</b> is season average points per game.
-    <b>Value</b> = Avg divided by Price: points per unit of price. Higher is better value, so a cheap player with a good Avg scores high.</p>
+  <p class="note"><b>Total</b>: player's season points so far.<br>
+    <b>Last</b>: points in the last finished Gameday.<br>
+    <b>Avg</b>: season average points per game.<br>
+    <b>Value</b>: Avg divided by Price, so points per unit of price. Higher is better value: a cheap player with a good Avg scores high.</p>
   <section id="trades-section">
     <h2>Trades</h2>
     <ul id="trades"></ul>
@@ -99,7 +101,7 @@
   <select id="gw-picker" aria-label="Gameweek"></select>
   <div class="gwsum" id="gw-summary"></div>
   <div class="scroll"><table class="scores" id="scores"></table></div>
-  <p class="note">Each column is a Gameday. Starters show points counted (Captain points are doubled, marked C).
+  <p class="note">Each column is a Gameday. Starters show points counted. The Captain (C) scores double. Captain is set per Gameweek.
     <i>Grey italic</i> is a bench player: points scored but not counted. A dash means not on the Team that day.
     Day score is net of Trade cost. Scroll sideways if the table is wider than the screen.</p>
 </section>
@@ -150,7 +152,7 @@ fetch("data.json").then(r => r.json()).then(data => {
         const sub = (cls, text) => { const d = document.createElement("span"); d.className = cls; d.textContent = text; c.append(d); };
         sub("nba", p.nba_team);
         if (p.news) sub("news", p.news);
-        cell(tr, p.price.toFixed(1)); cell(tr, p.total.toFixed(1)); cell(tr, p.last.toFixed(1)); cell(tr, p.avg.toFixed(1));
+        cell(tr, p.price.toFixed(1)); cell(tr, whole(p.total)); cell(tr, p.last.toFixed(1)); cell(tr, p.avg.toFixed(1));
         cell(tr, p.value_for_money.toFixed(2));
       });
     });
@@ -180,11 +182,12 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("value-now").textContent = vs.at(-1).toFixed(1);
     document.getElementById("value-range").textContent = `Start ${vs[0].toFixed(1)}, low ${lo.toFixed(1)}, high ${hi.toFixed(1)}.`;
   };
+  const whole = v => Number.isInteger(v) ? String(v) : v.toFixed(1); // points are whole today; keep a decimal if one ever appears
   const gwPicker = document.getElementById("gw-picker");
   let breakdown = [];
   const showScores = weeks => {
     breakdown = weeks;
-    gwPicker.replaceChildren(...[...weeks].reverse().map((w, i) => new Option(`Gameweek ${w.gameweek}: ${w.points.toFixed(1)} pts`, weeks.length - 1 - i)));
+    gwPicker.replaceChildren(...[...weeks].reverse().map((w, i) => new Option(`Gameweek ${w.gameweek}: ${whole(w.points)} pts`, weeks.length - 1 - i)));
     gwPicker.hidden = !weeks.length;
     renderWeek();
   };
@@ -195,15 +198,16 @@ fetch("data.json").then(r => r.json()).then(data => {
     if (!w) return;
     const tile = (label, value) => { const d = document.createElement("div"); d.append(label); const b = document.createElement("b"); b.textContent = value; d.append(b); sum.append(d); };
     const best = w.days.reduce((a, d) => d.points > a.points ? d : a);
-    tile("Gameweek points", w.points.toFixed(1));
-    tile("Best Gameday", `${best.points.toFixed(1)} (day ${best.day})`);
+    tile("Gameweek points", whole(w.points));
+    tile("Best Gameday", `${whole(best.points)} (day ${best.day})`);
     const cost = w.days.reduce((a, d) => a + d.trade_cost, 0);
-    if (cost) tile("Trade cost", "-" + cost.toFixed(1));
+    if (cost) tile("Trade cost", "-" + whole(cost));
     // One row per player seen in the Gameweek, so Trades show as a player appearing or disappearing.
     const rows = new Map();
     w.days.forEach((d, di) => d.players.forEach(p => {
-      if (!rows.has(p.name)) rows.set(p.name, { name: p.name, days: [], total: 0 });
+      if (!rows.has(p.name)) rows.set(p.name, { name: p.name, days: [], total: 0, captain: false });
       const r = rows.get(p.name);
+      if (p.captain) r.captain = true; // Captain is set per Gameweek, so mark the player once
       r.days[di] = p;
       r.total += p.counted;
     }));
@@ -215,19 +219,19 @@ fetch("data.json").then(r => r.json()).then(data => {
     const body = tbl.createTBody();
     [...rows.values()].sort((a, b) => b.total - a.total).forEach(r => {
       const tr = body.insertRow();
-      cell(tr, r.name);
+      const name = cell(tr, r.name);
+      if (r.captain) { const b = document.createElement("span"); b.className = "cap"; b.textContent = "C"; name.append(b); }
       w.days.forEach((_, di) => {
         const p = r.days[di];
         if (!p) return cell(tr, "-", "td", "out");
-        const c = cell(tr, (p.starter ? p.counted : p.points).toFixed(1), "td", p.starter ? "" : "bench");
-        if (p.captain && p.starter) { const b = document.createElement("span"); b.className = "cap"; b.textContent = "C"; c.append(b); }
+        cell(tr, whole(p.starter ? p.counted : p.points), "td", p.starter ? "" : "bench");
       });
-      cell(tr, r.total.toFixed(1), "td", "tot");
+      cell(tr, whole(r.total), "td", "tot");
     });
     const foot = tbl.createTFoot();
     const line = (label, f, cls = "") => { const tr = foot.insertRow(); cell(tr, label, "th"); w.days.forEach(d => cell(tr, f(d), "th")); cell(tr, cls, "th", "tot"); return tr; };
-    if (cost) line("Trade cost", d => d.trade_cost ? "-" + d.trade_cost.toFixed(1) : "");
-    line("Day score", d => d.points.toFixed(1)).lastChild.textContent = w.points.toFixed(1);
+    if (cost) line("Trade cost", d => d.trade_cost ? "-" + whole(d.trade_cost) : "");
+    line("Day score", d => whole(d.points)).lastChild.textContent = whole(w.points);
   };
   gwPicker.onchange = renderWeek;
   const showFixtures = (t, days) => {
