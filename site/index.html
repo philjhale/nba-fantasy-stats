@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NBA Fantasy Team Stats</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; }
+  select { font-size: 1rem; padding: 8px; width: 100%; }
+  .tiles { display: flex; gap: 12px; }
+  .tiles .tile { flex: 1; }
+  .tile { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin-top: 16px; }
+  .tile b { display: block; font-size: 2rem; }
+  .lineup { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  .lineup th, .lineup td { padding: 6px 4px; text-align: right; border-bottom: 1px solid #eee; }
+  .lineup th:first-child, .lineup td:first-child { text-align: left; }
+  .lineup .grp { text-align: left; background: #f4f4f4; }
+  .lineup .news { color: #b00; display: block; font-size: .8rem; }
+  .lineup .nba { color: #666; font-size: .8rem; display: block; }
+  .cap { background: #222; color: #fff; border-radius: 4px; padding: 0 4px; font-size: .75rem; margin-left: 4px; }
+  .chart { display: flex; align-items: flex-end; gap: 4px; height: 160px; position: relative; margin-top: 8px; }
+  .bar { flex: 1; background: #3b6ea5; position: relative; min-width: 0; }
+  .bar.live { background: #a9c3e0; }
+  .bar span { position: absolute; top: -1.3em; left: 0; right: 0; text-align: center; font-size: .7rem; }
+  .avg { position: absolute; left: 0; right: 0; border-top: 2px dashed #c0392b; pointer-events: none; }
+  .axis { display: flex; gap: 4px; font-size: .7rem; text-align: center; }
+  .axis span { flex: 1; min-width: 0; }
+  #trades { list-style: none; padding: 0; margin: 0; }
+  #trades li { padding: 8px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
+  small { color: #666; }
+</style>
+</head>
+<body>
+<select id="picker" aria-label="Team"></select>
+<h1 id="name"></h1>
+<div class="tiles"><div class="tile">Overall rank<b id="rank"></b></div>
+<div class="tile">Total points<b id="total"></b></div></div>
+<div class="tile" id="points-tile"><b style="font-size:1rem">Points per Gameweek</b>
+  <div class="chart" id="chart" style="margin-top:24px"></div><div class="axis" id="axis"></div>
+  <small id="avg"></small></div>
+<div class="tile" id="rank-tile"><b style="font-size:1rem">Rank at Gameweek end</b><small id="ranks"></small></div>
+<table class="lineup" id="lineup"></table>
+<section id="trades-section">
+  <h2>Trades</h2>
+  <ul id="trades"></ul>
+  <p id="no-trades" hidden>No Trades yet.</p>
+</section>
+<p><small id="updated"></small></p>
+<script>
+// Display only: all values come precomputed from data.json.
+fetch("data.json").then(r => r.json()).then(data => {
+  const picker = document.getElementById("picker");
+  data.teams.forEach((t, i) => picker.add(new Option(t.name, i)));
+  const show = () => {
+    const t = data.teams[picker.value];
+    document.getElementById("name").textContent = t.name;
+    document.getElementById("rank").textContent = t.rank.toLocaleString("en-GB");
+    document.getElementById("total").textContent = t.total_points == null ? "" : t.total_points.toLocaleString("en-GB");
+    showLineup(t);
+    const gws = t.gameweeks || [];
+    const max = Math.max(1, ...gws.map(g => g.points), t.average_points || 0);
+    const pct = v => (Math.max(v, 0) / max * 100) + "%";
+    document.getElementById("chart").innerHTML = gws.map(g =>
+      `<div class="bar${g.in_progress ? " live" : ""}" style="height:${pct(g.points)}"><span>${g.points}</span></div>`).join("") +
+      (t.average_points == null ? "" : `<div class="avg" style="bottom:${pct(t.average_points)}"></div>`);
+    document.getElementById("axis").innerHTML = gws.map(g => `<span>${g.gameweek}${g.in_progress ? "*" : ""}</span>`).join("");
+    document.getElementById("avg").textContent = (t.average_points == null ? "" : "Dashed line: average " + t.average_points + " (completed Gameweeks). ") + "* in progress";
+    document.getElementById("ranks").textContent = gws.map(g => "Gameweek " + g.gameweek + (g.in_progress ? " (in progress)" : "") + ": " + g.rank.toLocaleString("en-GB")).join(" · ");
+    showTrades(t.trades || []);
+  };
+  const showLineup = t => {
+    const tbl = document.getElementById("lineup");
+    tbl.innerHTML = "";
+    if (!t.lineup) return;
+    const cell = (tr, text, tag = "td") => { const c = document.createElement(tag); c.textContent = text; tr.append(c); return c; };
+    const head = tbl.insertRow();
+    ["Player", "Price", "Last", "Avg"].forEach(h => cell(head, h, "th"));
+    [["Starters", t.lineup.starters], ["Bench", t.lineup.bench]].forEach(([label, ps]) => {
+      const g = cell(tbl.insertRow(), label); g.colSpan = 4; g.className = "grp";
+      ps.forEach(p => {
+        const tr = tbl.insertRow();
+        const c = cell(tr, p.name);
+        if (p.captain) { const b = document.createElement("span"); b.className = "cap"; b.textContent = "C"; c.append(b); }
+        const sub = (cls, text) => { const d = document.createElement("span"); d.className = cls; d.textContent = text; c.append(d); };
+        sub("nba", p.nba_team);
+        if (p.news) sub("news", p.news);
+        cell(tr, p.price.toFixed(1)); cell(tr, p.last.toFixed(1)); cell(tr, p.avg.toFixed(1));
+      });
+    });
+  };
+  const showTrades = trades => {
+    const ul = document.getElementById("trades");
+    ul.replaceChildren(...trades.map(tr => {
+      const li = document.createElement("li");
+      li.textContent = `${tr.date}: ${tr.player_in} in, ${tr.player_out} out`;
+      return li;
+    }));
+    document.getElementById("no-trades").hidden = trades.length > 0;
+  };
+  picker.onchange = show;
+  show();
+  document.getElementById("updated").textContent =
+    "Last updated " + new Date(data.updated).toLocaleString("en-GB", { timeZone: "Europe/London", dateStyle: "medium", timeStyle: "short" });
+});
+</script>
+</body>
+</html>

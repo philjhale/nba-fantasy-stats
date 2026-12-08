@@ -1,0 +1,288 @@
+{
+ "events": [
+  {
+   "id": 45,
+   "name": "Gameweek 7 - Day 6",
+   "finished": true,
+   "is_current": false
+  },
+  {
+   "id": 46,
+   "name": "Gameweek 7 - Day 7",
+   "finished": true,
+   "is_current": false
+  },
+  {
+   "id": 47,
+   "name": "Gameweek 8 - Day 1",
+   "finished": true,
+   "is_current": true
+  },
+  {
+   "id": 48,
+   "name": "Gameweek 8 - Day 2",
+   "finished": false,
+   "is_current": false
+  },
+  {
+   "id": 49,
+   "name": "Gameweek 8 - Day 3",
+   "finished": false,
+   "is_current": false
+  }
+ ],
+ "teams": [
+  {
+   "id": 1,
+   "short_name": "ATL",
+   "name": "Atlanta Hawks"
+  },
+  {
+   "id": 2,
+   "short_name": "BOS",
+   "name": "Boston Celtics"
+  },
+  {
+   "id": 3,
+   "short_name": "BKN",
+   "name": "Brooklyn Nets"
+  },
+  {
+   "id": 4,
+   "short_name": "CHA",
+   "name": "Charlotte Hornets"
+  },
+  {
+   "id": 5,
+   "short_name": "CHI",
+   "name": "Chicago Bulls"
+  },
+  {
+   "id": 6,
+   "short_name": "CLE",
+   "name": "Cleveland Cavaliers"
+  },
+  {
+   "id": 7,
+   "short_name": "DAL",
+   "name": "Dallas Mavericks"
+  },
+  {
+   "id": 8,
+   "short_name": "DEN",
+   "name": "Denver Nuggets"
+  },
+  {
+   "id": 9,
+   "short_name": "DET",
+   "name": "Detroit Pistons"
+  },
+  {
+   "id": 10,
+   "short_name": "GSW",
+   "name": "Golden State Warriors"
+  },
+  {
+   "id": 11,
+   "short_name": "HOU",
+   "name": "Houston Rockets"
+  },
+  {
+   "id": 12,
+   "short_name": "IND",
+   "name": "Indiana Pacers"
+  },
+  {
+   "id": 13,
+   "short_name": "LAC",
+   "name": "LA Clippers"
+  },
+  {
+   "id": 14,
+   "short_name": "LAL",
+   "name": "Los Angeles Lakers"
+  },
+  {
+   "id": 15,
+   "short_name": "MEM",
+   "name": "Memphis Grizzlies"
+  },
+  {
+   "id": 16,
+   "short_name": "MIA",
+   "name": "Miami Heat"
+  },
+  {
+   "id": 17,
+   "short_name": "MIL",
+   "name": "Milwaukee Bucks"
+  },
+  {
+   "id": 18,
+   "short_name": "MIN",
+   "name": "Minnesota Timberwolves"
+  },
+  {
+   "id": 19,
+   "short_name": "NOP",
+   "name": "New Orleans Pelicans"
+  },
+  {
+   "id": 20,
+   "short_name": "NYK",
+   "name": "New York Knicks"
+  },
+  {
+   "id": 21,
+   "short_name": "OKC",
+   "name": "Oklahoma City Thunder"
+  },
+  {
+   "id": 22,
+   "short_name": "ORL",
+   "name": "Orlando Magic"
+  },
+  {
+   "id": 23,
+   "short_name": "PHI",
+   "name": "Philadelphia 76ers"
+  },
+  {
+   "id": 24,
+   "short_name": "PHX",
+   "name": "Phoenix Suns"
+  },
+  {
+   "id": 25,
+   "short_name": "POR",
+   "name": "Portland Trail Blazers"
+  },
+  {
+   "id": 26,
+   "short_name": "SAC",
+   "name": "Sacramento Kings"
+  },
+  {
+   "id": 27,
+   "short_name": "SAS",
+   "name": "San Antonio Spurs"
+  },
+  {
+   "id": 28,
+   "short_name": "TOR",
+   "name": "Toronto Raptors"
+  },
+  {
+   "id": 29,
+   "short_name": "UTA",
+   "name": "Utah Jazz"
+  },
+  {
+   "id": 30,
+   "short_name": "WAS",
+   "name": "Washington Wizards"
+  }
+ ],
+ "elements": [
+  {
+   "id": 136,
+   "web_name": "N.Jokic",
+   "team": 8,
+   "element_type": 2,
+   "now_cost": 229,
+   "points_per_game": "606.2",
+   "news": "",
+   "status": "a"
+  },
+  {
+   "id": 188,
+   "web_name": "Y.Lendeborg",
+   "team": 10,
+   "element_type": 2,
+   "now_cost": 80,
+   "points_per_game": "389.1",
+   "news": "",
+   "status": "a"
+  },
+  {
+   "id": 216,
+   "web_name": "Q.Jackson",
+   "team": 12,
+   "element_type": 1,
+   "now_cost": 54,
+   "points_per_game": "226.7",
+   "news": "Foot expected back 2027-02-26",
+   "status": "i"
+  },
+  {
+   "id": 283,
+   "web_name": "C.Spencer",
+   "team": 15,
+   "element_type": 1,
+   "now_cost": 73,
+   "points_per_game": "298.8",
+   "news": "",
+   "status": "a"
+  },
+  {
+   "id": 340,
+   "web_name": "B.Hyland",
+   "team": 18,
+   "element_type": 1,
+   "now_cost": 53,
+   "points_per_game": "236.2",
+   "news": "",
+   "status": "a"
+  },
+  {
+   "id": 416,
+   "web_name": "F.Wagner",
+   "team": 22,
+   "element_type": 2,
+   "now_cost": 129,
+   "points_per_game": "522.9",
+   "news": "",
+   "status": "a"
+  },
+  {
+   "id": 498,
+   "web_name": "D.Acuff Jr.",
+   "team": 26,
+   "element_type": 1,
+   "now_cost": 87,
+   "points_per_game": "453.2",
+   "news": "",
+   "status": "a"
+  },
+  {
+   "id": 550,
+   "web_name": "M.Bamba",
+   "team": 29,
+   "element_type": 2,
+   "now_cost": 47,
+   "points_per_game": "211.8",
+   "news": "",
+   "status": "a"
+  },
+  {
+   "id": 561,
+   "web_name": "T.Young",
+   "team": 30,
+   "element_type": 1,
+   "now_cost": 155,
+   "points_per_game": "417.4",
+   "news": "",
+   "status": "a"
+  },
+  {
+   "id": 570,
+   "web_name": "K.George",
+   "team": 30,
+   "element_type": 2,
+   "now_cost": 95,
+   "points_per_game": "373.0",
+   "news": "",
+   "status": "a"
+  }
+ ]
+}

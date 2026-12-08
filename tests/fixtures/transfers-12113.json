@@ -1,0 +1,20 @@
+[
+ {
+  "element_in": 416,
+  "element_in_cost": 129,
+  "element_out": 532,
+  "element_out_cost": 45,
+  "entry": 12113,
+  "event": 47,
+  "time": "2026-12-06T22:44:07.333521Z"
+ },
+ {
+  "element_in": 498,
+  "element_in_cost": 87,
+  "element_out": 439,
+  "element_out_cost": 166,
+  "entry": 12113,
+  "event": 47,
+  "time": "2026-12-06T22:44:07.331563Z"
+ }
+]
