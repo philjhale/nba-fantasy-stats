@@ -279,7 +279,15 @@ fetch("data.json").then(r => r.json()).then(data => {
     }));
     document.getElementById("no-trades").hidden = trades.length > 0;
   };
-  picker.onchange = show;
+  const KEY = "selectedTeam";
+  try {
+    const saved = data.teams.findIndex(t => t.name === localStorage.getItem(KEY));
+    if (saved >= 0) picker.value = saved;
+  } catch (e) {}
+  picker.onchange = () => {
+    try { localStorage.setItem(KEY, data.teams[picker.value].name); } catch (e) {}
+    show();
+  };
   show();
   const tabs = [...document.querySelectorAll("[role=tab]")];
   const select = tab => tabs.forEach(b => {
