@@ -19,6 +19,7 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     for i in TEAM_IDS:
         (out / f"entry-{i}.json").write_bytes(get(f"/entry/{i}/"))
+        (out / f"history-{i}.json").write_bytes(get(f"/entry/{i}/history/"))
         (out / f"entry-{i}-transfers.json").write_bytes(get(f"/entry/{i}/transfers/"))
     # Lineup: last finished Gameday (not event_points, which tracks the current Gameday)
     boot = get("/bootstrap-static/")

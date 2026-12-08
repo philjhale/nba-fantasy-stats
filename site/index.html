@@ -16,6 +16,13 @@
   .lineup .news { color: #b00; display: block; font-size: .8rem; }
   .lineup .nba { color: #666; font-size: .8rem; display: block; }
   .cap { background: #222; color: #fff; border-radius: 4px; padding: 0 4px; font-size: .75rem; margin-left: 4px; }
+  .chart { display: flex; align-items: flex-end; gap: 4px; height: 160px; position: relative; margin-top: 8px; }
+  .bar { flex: 1; background: #3b6ea5; position: relative; min-width: 0; }
+  .bar.live { background: #a9c3e0; }
+  .bar span { position: absolute; top: -1.3em; left: 0; right: 0; text-align: center; font-size: .7rem; }
+  .avg { position: absolute; left: 0; right: 0; border-top: 2px dashed #c0392b; pointer-events: none; }
+  .axis { display: flex; gap: 4px; font-size: .7rem; text-align: center; }
+  .axis span { flex: 1; min-width: 0; }
   #trades { list-style: none; padding: 0; margin: 0; }
   #trades li { padding: 8px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
   small { color: #666; }
@@ -26,6 +33,10 @@
 <h1 id="name"></h1>
 <div class="tile">Overall rank<b id="rank"></b></div>
 <table class="lineup" id="lineup"></table>
+<div class="tile" id="points-tile"><b style="font-size:1rem">Points per Gameweek</b>
+  <div class="chart" id="chart" style="margin-top:24px"></div><div class="axis" id="axis"></div>
+  <small id="avg"></small></div>
+<div class="tile" id="rank-tile"><b style="font-size:1rem">Rank at Gameweek end</b><small id="ranks"></small></div>
 <section id="trades-section">
   <h2>Trades</h2>
   <ul id="trades"></ul>
@@ -42,6 +53,15 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("name").textContent = t.name;
     document.getElementById("rank").textContent = t.rank.toLocaleString("en-GB");
     showLineup(t);
+    const gws = t.gameweeks || [];
+    const max = Math.max(1, ...gws.map(g => g.points), t.average_points || 0);
+    const pct = v => (Math.max(v, 0) / max * 100) + "%";
+    document.getElementById("chart").innerHTML = gws.map(g =>
+      `<div class="bar${g.in_progress ? " live" : ""}" style="height:${pct(g.points)}"><span>${g.points}</span></div>`).join("") +
+      (t.average_points == null ? "" : `<div class="avg" style="bottom:${pct(t.average_points)}"></div>`);
+    document.getElementById("axis").innerHTML = gws.map(g => `<span>${g.gameweek}${g.in_progress ? "*" : ""}</span>`).join("");
+    document.getElementById("avg").textContent = (t.average_points == null ? "" : "Dashed line: average " + t.average_points + " (completed Gameweeks). ") + "* in progress";
+    document.getElementById("ranks").textContent = gws.map(g => "GW" + g.gameweek + ": " + g.rank.toLocaleString("en-GB")).join(" · ");
     showTrades(t.trades || []);
   };
   const showLineup = t => {
