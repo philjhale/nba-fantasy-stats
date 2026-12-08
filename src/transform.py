@@ -16,23 +16,83 @@ def last_finished_gameday(bootstrap):
     return max((e["id"] for e in bootstrap["events"] if e["finished"]), default=None)
 
 
-def build_lineup(picks, bootstrap, live):
-    """picks: /entry/{id}/event/{n}/picks/; live: /event/{n}/live/ for the last finished Gameday."""
+UPCOMING_GAMEDAYS = 7
+
+
+def gameday_label(name):
+    """'Gameweek 2 - Day 3' -> 'GW2 day 3'."""
+    week, day = name.replace("Gameweek ", "").split(" - Day ")
+    return f"GW{week} day {day}"
+
+
+def build_schedule(bootstrap, fixtures):
+    """Next UPCOMING_GAMEDAYS unfinished Gamedays and each NBA team's opponent per Gameday.
+    fixtures: /fixtures/. Home games show the opponent, away games '@opponent', no game ''."""
+    upcoming = sorted((e for e in bootstrap["events"] if not e["finished"]), key=lambda e: e["id"])[:UPCOMING_GAMEDAYS]
+    nba = {t["id"]: t["short_name"] for t in bootstrap["teams"]}
+    opponent = {}  # (NBA team, Gameday id) -> opponent
+    for f in fixtures:
+        home, away = nba.get(f["team_h"]), nba.get(f["team_a"])
+        if home and away and f.get("event"):
+            opponent[home, f["event"]], opponent[away, f["event"]] = away, "@" + home
+    new_york = ZoneInfo("America/New_York")
+    day = lambda e: (
+        datetime.fromisoformat(e["deadline_time"].replace("Z", "+00:00")).astimezone(new_york).strftime("%a %-d %b")
+        if e.get("deadline_time") else gameday_label(e["name"])
+    )
+    return {
+        "days": [day(e) for e in upcoming],
+        "games": {team: [opponent.get((team, e["id"]), "") for e in upcoming] for team in nba.values()},
+    }
+
+
+def records(history, events):
+    """Best and worst finished Gameday by net points, or None before any has finished.
+    history: /entry/{id}/history/; events: bootstrap-static events."""
+    by_id = {e["id"]: e for e in events}
+    done = [
+        {"name": gameday_label(by_id[g["event"]]["name"]), "points": x10(g["points"] - g["event_transfers_cost"])}
+        for g in sorted(history["current"], key=lambda g: g["event"])
+        if by_id.get(g["event"], {}).get("finished")
+    ]
+    if not done:
+        return None
+    return {"best": max(done, key=lambda d: d["points"]), "worst": min(done, key=lambda d: d["points"])}
+
+
+def team_values(history, events):
+    """Team value (squad + bank) at the end of each Gameweek, /10. Gameweeks with no value are skipped."""
+    number = {e["id"]: int(e["name"].split()[1]) for e in events}
+    by_week = {}
+    for g in sorted(history["current"], key=lambda g: g["event"]):
+        if "value" in g and g["event"] in number:
+            by_week[number[g["event"]]] = x10(g["value"])  # later Gameday overwrites: end of Gameweek
+    return [{"gameweek": n, "value": v} for n, v in sorted(by_week.items())]
+
+
+def build_lineup(picks, bootstrap, live, schedule=None):
+    """picks: /entry/{id}/event/{n}/picks/; live: /event/{n}/live/ for the last finished Gameday.
+    schedule: build_schedule result; adds each player's opponents for the upcoming Gamedays."""
     players = {e["id"]: e for e in bootstrap["elements"]}
     nba = {t["id"]: t["short_name"] for t in bootstrap["teams"]}
     last = {e["id"]: e["stats"]["total_points"] for e in live["elements"]}
     out = {"starters": [], "bench": []}
     for pick in sorted(picks["picks"], key=lambda p: p["position"]):
         p = players[pick["element"]]
-        out["starters" if pick["position"] <= 5 else "bench"].append({
+        price, avg = x10(p["now_cost"]), x10(p["points_per_game"])
+        player = {
             "name": p["web_name"],
             "captain": pick["is_captain"],
             "nba_team": nba[p["team"]],
-            "price": x10(p["now_cost"]),
+            "price": price,
             "last": x10(last.get(p["id"], 0)),
-            "avg": x10(p["points_per_game"]),
+            "avg": avg,
+            "value_for_money": round(avg / price, 2) if price else 0.0,  # season average per unit of price
             "news": p["news"],
-        })
+        }
+        if schedule:
+            player["next"] = schedule["games"].get(player["nba_team"], [""] * len(schedule["days"]))
+        out["starters" if pick["position"] <= 5 else "bench"].append(player)
     return out
 
 
@@ -71,28 +131,35 @@ def build_trades(transfers, bootstrap):
 
 
 def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=None, picks=None,
-                    histories=None, events=None):
+                    histories=None, events=None, fixtures=None):
     """raw_entries: {team_id: /entry/{id}/ response}, in display order.
     transfers: {team_id: /entry/{id}/transfers/ response}; bootstrap: /bootstrap-static/ response;
     live, picks: Lineup inputs, see build_lineup.
-    histories: {team_id: /entry/{id}/history/ response}; events: bootstrap-static `events`."""
+    histories: {team_id: /entry/{id}/history/ response}; events: bootstrap-static `events`.
+    fixtures: /fixtures/ response; with bootstrap it adds `days` and each Lineup player's `next`."""
     teams = [
         {"id": e["id"], "name": e["name"], "rank": e["summary_overall_rank"]}
         for e in raw_entries.values()
     ]
+    schedule = build_schedule(bootstrap, fixtures) if fixtures is not None and bootstrap else None
     if picks:
         for t in teams:
-            t["lineup"] = build_lineup(picks[str(t["id"])], bootstrap, live)
+            t["lineup"] = build_lineup(picks[str(t["id"])], bootstrap, live, schedule)
     for team, key in zip(teams, raw_entries if histories else []):
         weeks = gameweeks(histories[key], events)
         done = [w["points"] for w in weeks if not w["in_progress"]]
         team["gameweeks"] = weeks
         team["total_points"] = round(sum(w["points"] for w in weeks), 1)
         team["average_points"] = round(sum(done) / len(done), 1) if done else None
+        team["records"] = records(histories[key], events)
+        team["values"] = team_values(histories[key], events)
     if transfers is not None:
         for t, key in zip(teams, raw_entries):
             t["trades"] = build_trades(transfers[key], bootstrap)
-    return {"updated": updated, "teams": teams}
+    data = {"updated": updated, "teams": teams}
+    if schedule:
+        data["days"] = schedule["days"]
+    return data
 
 
 if __name__ == "__main__":
@@ -108,4 +175,6 @@ if __name__ == "__main__":
     picks = {str(i): load(f"picks-{i}.json") for i in TEAM_IDS} if n else None  # None at season start: no Lineup
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     histories = {str(i): load(f"history-{i}.json") for i in TEAM_IDS}
-    out.write_text(json.dumps(build_page_data(raw, now, transfers, boot, live, picks, histories, boot["events"])))
+    fixtures = load("fixtures.json")
+    out.write_text(json.dumps(build_page_data(
+        raw, now, transfers, boot, live, picks, histories, boot["events"], fixtures)))

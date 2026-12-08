@@ -28,21 +28,53 @@
   #trades { list-style: none; padding: 0; margin: 0; }
   #trades li { padding: 8px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
   small { color: #666; }
+  [hidden] { display: none !important; }
+  .tabs { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid #ccc; }
+  .tabs button { flex: 1; font: inherit; padding: 10px 8px; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer; }
+  .tabs button[aria-selected="true"] { border-bottom-color: #3b6ea5; font-weight: 700; }
+  .tile b.small { font-size: 1.6rem; }
+  .fixtures { overflow-x: auto; margin-top: 16px; }
+  .fixtures table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+  .fixtures th, .fixtures td { padding: 6px 8px; text-align: center; border-bottom: 1px solid #eee; }
+  .fixtures th:first-child, .fixtures td:first-child { text-align: left; position: sticky; left: 0; background: #fff; }
+  .fixtures td.game { background: #dce8f5; }
+  .fixtures td.none { color: #999; }
+  .fixtures tfoot th { border-top: 2px solid #ccc; }
 </style>
 </head>
 <body>
 <select id="picker" aria-label="Team"></select>
 <h1 id="name"></h1>
-<div class="tiles"><div class="tile">Overall rank<b id="rank"></b></div>
-<div class="tile">Total points<b id="total"></b></div></div>
-<div class="tile" id="points-tile"><b style="font-size:1rem">Points per Gameweek</b>
-  <div class="chart" id="chart" style="margin-top:24px"></div><div class="axis" id="axis"></div>
-  <small id="avg"></small></div>
-<table class="lineup" id="lineup"></table>
-<section id="trades-section">
-  <h2>Trades</h2>
-  <ul id="trades"></ul>
-  <p id="no-trades" hidden>No Trades yet.</p>
+<div class="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
+  <button role="tab" id="tab-lineup" aria-controls="panel-lineup" aria-selected="false" tabindex="-1">Lineup</button>
+  <button role="tab" id="tab-next" aria-controls="panel-next" aria-selected="false" tabindex="-1">Next games</button>
+</div>
+<section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+  <div class="tiles"><div class="tile">Overall rank<b id="rank"></b></div>
+  <div class="tile">Total points<b id="total"></b></div></div>
+  <div class="tiles" id="records">
+    <div class="tile">Best Gameday<b id="best"></b><small id="best-name"></small></div>
+    <div class="tile">Worst Gameday<b id="worst"></b><small id="worst-name"></small></div></div>
+  <div class="tile" id="points-tile"><b style="font-size:1rem">Points per Gameweek</b>
+    <div class="chart" id="chart" style="margin-top:24px"></div><div class="axis" id="axis"></div>
+    <small id="avg"></small></div>
+  <div class="tile" id="value-tile"><b style="font-size:1rem">Team value</b> <small>squad plus bank, end of each Gameweek</small>
+    <b class="small" id="value-now"></b>
+    <svg id="value-chart" viewBox="0 0 300 120" width="100%" role="img" aria-label="Team value per Gameweek"></svg>
+    <small id="value-range"></small></div>
+</section>
+<section role="tabpanel" id="panel-lineup" aria-labelledby="tab-lineup" hidden>
+  <table class="lineup" id="lineup"></table>
+  <section id="trades-section">
+    <h2>Trades</h2>
+    <ul id="trades"></ul>
+    <p id="no-trades" hidden>No Trades yet.</p>
+  </section>
+</section>
+<section role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden>
+  <p><small>Opponent for each player over the next Gamedays. @ is an away game. Dates are US Eastern.</small></p>
+  <div class="fixtures"><table id="fixtures"></table></div>
 </section>
 <p><small id="updated"></small></p>
 <script>
@@ -56,6 +88,9 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("rank").textContent = t.rank.toLocaleString("en-GB");
     document.getElementById("total").textContent = t.total_points == null ? "" : t.total_points.toLocaleString("en-GB");
     showLineup(t);
+    showFixtures(t, data.days || []);
+    showRecords(t);
+    showValue(t.values || []);
     const gws = t.gameweeks || [];
     const max = Math.max(1, ...gws.map(g => g.points), t.average_points || 0);
     const pct = v => (Math.max(v, 0) / max * 100) + "%";
@@ -73,8 +108,9 @@ fetch("data.json").then(r => r.json()).then(data => {
     const cell = (tr, text, tag = "td") => { const c = document.createElement(tag); c.textContent = text; tr.append(c); return c; };
     const head = tbl.insertRow();
     ["Player", "Price", "Last", "Avg"].forEach(h => cell(head, h, "th"));
+    cell(head, "Value", "th").title = "Season average points divided by price";
     [["Starters", t.lineup.starters], ["Bench", t.lineup.bench]].forEach(([label, ps]) => {
-      const g = cell(tbl.insertRow(), label); g.colSpan = 4; g.className = "grp";
+      const g = cell(tbl.insertRow(), label); g.colSpan = 5; g.className = "grp";
       ps.forEach(p => {
         const tr = tbl.insertRow();
         const c = cell(tr, p.name);
@@ -83,8 +119,46 @@ fetch("data.json").then(r => r.json()).then(data => {
         sub("nba", p.nba_team);
         if (p.news) sub("news", p.news);
         cell(tr, p.price.toFixed(1)); cell(tr, p.last.toFixed(1)); cell(tr, p.avg.toFixed(1));
+        cell(tr, p.value_for_money.toFixed(2));
       });
     });
+  };
+  const showRecords = t => {
+    document.getElementById("records").hidden = !t.records;
+    if (!t.records) return;
+    for (const k of ["best", "worst"]) {
+      document.getElementById(k).textContent = t.records[k].points.toFixed(1);
+      document.getElementById(k + "-name").textContent = t.records[k].name;
+    }
+  };
+  const showValue = values => {
+    document.getElementById("value-tile").hidden = values.length === 0;
+    if (!values.length) return;
+    const vs = values.map(v => v.value), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
+    const pts = vs.map((v, i) => `${(i / (vs.length - 1 || 1) * 300).toFixed(1)},${(112 - (v - lo) / span * 104).toFixed(1)}`).join(" ");
+    document.getElementById("value-chart").innerHTML = `<polyline points="${pts}" fill="none" stroke="#3b6ea5" stroke-width="2" stroke-linejoin="round"/>`;
+    document.getElementById("value-now").textContent = vs.at(-1).toFixed(1);
+    document.getElementById("value-range").textContent = `Start ${vs[0].toFixed(1)}, low ${lo.toFixed(1)}, high ${hi.toFixed(1)}`;
+  };
+  const showFixtures = (t, days) => {
+    const tbl = document.getElementById("fixtures");
+    tbl.innerHTML = "";
+    if (!t.lineup || !days.length) return;
+    const players = [...t.lineup.starters, ...t.lineup.bench];
+    const cell = (tr, text, tag = "td", cls = "") => { const c = document.createElement(tag); c.textContent = text; c.className = cls; tr.append(c); };
+    const head = tbl.createTHead().insertRow();
+    ["Player", ...days, "Games"].forEach(h => cell(head, h, "th"));
+    const body = tbl.createTBody();
+    players.forEach(p => {
+      const tr = body.insertRow();
+      cell(tr, p.name);
+      p.next.forEach(o => cell(tr, o || "-", "td", o ? "game" : "none"));
+      cell(tr, p.next.filter(Boolean).length);
+    });
+    const foot = tbl.createTFoot().insertRow();
+    cell(foot, "Players", "th");
+    days.forEach((_, i) => cell(foot, players.filter(p => p.next[i]).length, "th"));
+    cell(foot, "", "th");
   };
   const showTrades = trades => {
     const ul = document.getElementById("trades");
@@ -97,6 +171,24 @@ fetch("data.json").then(r => r.json()).then(data => {
   };
   picker.onchange = show;
   show();
+  const tabs = [...document.querySelectorAll("[role=tab]")];
+  const select = tab => tabs.forEach(b => {
+    const on = b === tab;
+    b.setAttribute("aria-selected", on);
+    b.tabIndex = on ? 0 : -1;
+    document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
+  });
+  tabs.forEach((b, i) => {
+    b.onclick = () => select(b);
+    b.onkeydown = e => {
+      const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (next == null) return;
+      e.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      select(target);
+      target.focus();
+    };
+  });
   document.getElementById("updated").textContent =
     "Last updated " + new Date(data.updated).toLocaleString("en-GB", { timeZone: "Europe/London", dateStyle: "medium", timeStyle: "short" });
 });
