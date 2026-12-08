@@ -278,3 +278,41 @@ class ValueForMoney(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Breakdown(unittest.TestCase):
+    def setUp(self):
+        self.boot = {"elements": [{"id": 1, "web_name": "A"}, {"id": 2, "web_name": "B"}]}
+        self.events = [
+            {"id": 1, "name": "Gameweek 1 - Day 1", "finished": True},
+            {"id": 2, "name": "Gameweek 1 - Day 2", "finished": True},
+            {"id": 3, "name": "Gameweek 2 - Day 1", "finished": False},
+        ]
+        self.history = {"current": [
+            {"event": 2, "points": 300, "event_transfers_cost": 40},
+            {"event": 1, "points": 150, "event_transfers_cost": 0},
+        ]}
+        pick = lambda el, pos, mult, cap=False: {"element": el, "position": pos, "multiplier": mult, "is_captain": cap}
+        self.picks = {1: {"picks": [pick(1, 1, 2, True), pick(2, 6, 0)]}, 2: {"picks": [pick(1, 1, 1)]}}
+        live = lambda a, b: {"elements": [{"id": 1, "stats": {"total_points": a}}, {"id": 2, "stats": {"total_points": b}}]}
+        self.live = {1: live(50, 70), 2: live(300, 0)}
+
+    def build(self, picks=None):
+        from src.transform import build_breakdown
+        return build_breakdown(self.history, self.events, picks or self.picks, self.live, self.boot)
+
+    def test_groups_gamedays_into_gameweeks_in_order_with_net_points(self):
+        weeks = self.build()
+        self.assertEqual([w["gameweek"] for w in weeks], [1])
+        self.assertEqual([(d["day"], d["points"], d["trade_cost"]) for d in weeks[0]["days"]], [(1, 15.0, 0.0), (2, 26.0, 4.0)])
+        self.assertEqual(weeks[0]["points"], 41.0)
+
+    def test_starter_counts_multiplier_and_bench_counts_nothing(self):
+        a, b = self.build()[0]["days"][0]["players"]
+        self.assertEqual((a["points"], a["counted"], a["starter"], a["captain"]), (5.0, 10.0, True, True))
+        self.assertEqual((b["points"], b["starter"]), (7.0, False))
+
+    def test_skips_unfinished_gamedays_and_gamedays_without_picks(self):
+        self.history["current"].append({"event": 3, "points": 10, "event_transfers_cost": 0})
+        self.assertEqual(len(self.build()[0]["days"]), 2)
+        self.assertEqual([d["day"] for d in self.build({2: self.picks[2]})[0]["days"]], [2])

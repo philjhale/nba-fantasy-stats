@@ -30,10 +30,26 @@
   small { color: #666; }
   [hidden] { display: none !important; }
   .tabs { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid #ccc; }
-  .tabs button { flex: 1; font: inherit; padding: 10px 8px; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer; }
+  .tabs { overflow-x: auto; }
+  .tabs button { flex: 1; white-space: nowrap; font: inherit; padding: 10px 6px; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer; }
   .tabs button[aria-selected="true"] { border-bottom-color: #3b6ea5; font-weight: 700; }
   .tile b.small { font-size: 1.6rem; }
-  .fixtures { overflow-x: auto; margin-top: 16px; }
+  .note { color: #555; font-size: .85rem; margin: 12px 0 0; }
+  .note b { color: #222; }
+  #value-chart text { font-size: 8px; fill: #666; text-anchor: middle; }
+  #value-chart text.val { fill: #222; font-weight: 700; }
+  .scroll, .fixtures { overflow-x: auto; margin-top: 16px; }
+  .scores { border-collapse: collapse; width: 100%; font-size: .75rem; white-space: nowrap; }
+  .scores th, .scores td { padding: 6px 3px; text-align: right; border-bottom: 1px solid #eee; }
+  .scores th:first-child, .scores td:first-child { text-align: left; position: sticky; left: 0; background: #fff; max-width: 5rem; overflow: hidden; text-overflow: ellipsis; }
+  .scores td.bench { color: #999; font-style: italic; }
+  .scores td.out { color: #ccc; }
+  .scores td.tot, .scores th.tot { font-weight: 700; border-left: 1px solid #ccc; }
+  .scores tfoot th { border-top: 2px solid #ccc; }
+  .scores .cap { margin-left: 1px; padding: 0 3px; font-size: .6rem; }
+  .gwsum { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0 0; }
+  .gwsum div { flex: 1 1 6rem; border: 1px solid #ccc; border-radius: 8px; padding: 8px 12px; }
+  .gwsum b { display: block; font-size: 1.4rem; }
   .fixtures table { border-collapse: collapse; width: 100%; white-space: nowrap; }
   .fixtures th, .fixtures td { padding: 6px 8px; text-align: center; border-bottom: 1px solid #eee; }
   .fixtures th:first-child, .fixtures td:first-child { text-align: left; position: sticky; left: 0; background: #fff; }
@@ -48,6 +64,7 @@
 <div class="tabs" role="tablist" aria-label="Sections">
   <button role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
   <button role="tab" id="tab-lineup" aria-controls="panel-lineup" aria-selected="false" tabindex="-1">Lineup</button>
+  <button role="tab" id="tab-scores" aria-controls="panel-scores" aria-selected="false" tabindex="-1">Scores</button>
   <button role="tab" id="tab-next" aria-controls="panel-next" aria-selected="false" tabindex="-1">Next games</button>
 </div>
 <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
@@ -61,16 +78,26 @@
     <small id="avg"></small></div>
   <div class="tile" id="value-tile"><b style="font-size:1rem">Team value</b> <small>squad plus bank, end of each Gameweek</small>
     <b class="small" id="value-now"></b>
-    <svg id="value-chart" viewBox="0 0 300 120" width="100%" role="img" aria-label="Team value per Gameweek"></svg>
-    <small id="value-range"></small></div>
+    <svg id="value-chart" viewBox="0 0 300 140" width="100%" role="img" aria-label="Team value per Gameweek"></svg>
+    <small id="value-range"></small><small> Dots and numbers on the bottom axis mark each Gameweek (GW).</small></div>
 </section>
 <section role="tabpanel" id="panel-lineup" aria-labelledby="tab-lineup" hidden>
   <table class="lineup" id="lineup"></table>
+  <p class="note"><b>Total</b> is the player's season points so far. <b>Last</b> is points in the last finished Gameday. <b>Avg</b> is season average points per game.
+    <b>Value</b> = Avg divided by Price: points per unit of price. Higher is better value, so a cheap player with a good Avg scores high.</p>
   <section id="trades-section">
     <h2>Trades</h2>
     <ul id="trades"></ul>
     <p id="no-trades" hidden>No Trades yet.</p>
   </section>
+</section>
+<section role="tabpanel" id="panel-scores" aria-labelledby="tab-scores" hidden>
+  <select id="gw-picker" aria-label="Gameweek"></select>
+  <div class="gwsum" id="gw-summary"></div>
+  <div class="scroll"><table class="scores" id="scores"></table></div>
+  <p class="note">Each column is a Gameday. Starters show points counted (Captain points are doubled, marked C).
+    <i>Grey italic</i> is a bench player: points scored but not counted. A dash means not on the Team that day.
+    Day score is net of Trade cost. Scroll sideways if the table is wider than the screen.</p>
 </section>
 <section role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden>
   <p><small>Opponent for each player over the next Gamedays. @ is an away game. Dates are US Eastern.</small></p>
@@ -91,6 +118,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     showFixtures(t, data.days || []);
     showRecords(t);
     showValue(t.values || []);
+    showScores(t.breakdown || []);
     const gws = t.gameweeks || [];
     const max = Math.max(1, ...gws.map(g => g.points), t.average_points || 0);
     const pct = v => (Math.max(v, 0) / max * 100) + "%";
@@ -107,10 +135,10 @@ fetch("data.json").then(r => r.json()).then(data => {
     if (!t.lineup) return;
     const cell = (tr, text, tag = "td") => { const c = document.createElement(tag); c.textContent = text; tr.append(c); return c; };
     const head = tbl.insertRow();
-    ["Player", "Price", "Last", "Avg"].forEach(h => cell(head, h, "th"));
+    ["Player", "Price", "Total", "Last", "Avg"].forEach(h => cell(head, h, "th"));
     cell(head, "Value", "th").title = "Season average points divided by price";
     [["Starters", t.lineup.starters], ["Bench", t.lineup.bench]].forEach(([label, ps]) => {
-      const g = cell(tbl.insertRow(), label); g.colSpan = 5; g.className = "grp";
+      const g = cell(tbl.insertRow(), label); g.colSpan = 6; g.className = "grp";
       ps.forEach(p => {
         const tr = tbl.insertRow();
         const c = cell(tr, p.name);
@@ -118,7 +146,7 @@ fetch("data.json").then(r => r.json()).then(data => {
         const sub = (cls, text) => { const d = document.createElement("span"); d.className = cls; d.textContent = text; c.append(d); };
         sub("nba", p.nba_team);
         if (p.news) sub("news", p.news);
-        cell(tr, p.price.toFixed(1)); cell(tr, p.last.toFixed(1)); cell(tr, p.avg.toFixed(1));
+        cell(tr, p.price.toFixed(1)); cell(tr, p.total.toFixed(1)); cell(tr, p.last.toFixed(1)); cell(tr, p.avg.toFixed(1));
         cell(tr, p.value_for_money.toFixed(2));
       });
     });
@@ -135,11 +163,69 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("value-tile").hidden = values.length === 0;
     if (!values.length) return;
     const vs = values.map(v => v.value), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
-    const pts = vs.map((v, i) => `${(i / (vs.length - 1 || 1) * 300).toFixed(1)},${(112 - (v - lo) / span * 104).toFixed(1)}`).join(" ");
-    document.getElementById("value-chart").innerHTML = `<polyline points="${pts}" fill="none" stroke="#3b6ea5" stroke-width="2" stroke-linejoin="round"/>`;
+    const L = 16, R = 284, top = 22, bottom = 108, n = vs.length;
+    const x = i => L + i / (n - 1 || 1) * (R - L), y = v => bottom - (v - lo) / span * (bottom - top);
+    const every = Math.ceil(n / 10); // keep Gameweek labels readable when there are many
+    const marks = values.map((v, i) => `<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${top - 6}" y2="${bottom + 6}" stroke="#ddd" stroke-dasharray="2 2"/>` +
+      (i % every === 0 || i === n - 1 ? `<text x="${x(i).toFixed(1)}" y="124">GW${v.gameweek}</text>` : "")).join("");
+    const line = vs.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    const dots = vs.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="#3b6ea5"/>`).join("");
+    const labels = [0, n - 1].filter((i, k, a) => a.indexOf(i) === k).map(i => `<text class="val" x="${x(i).toFixed(1)}" y="${(y(vs[i]) - 7).toFixed(1)}">${vs[i].toFixed(1)}</text>`).join("");
+    document.getElementById("value-chart").innerHTML = marks +
+      `<polyline points="${line}" fill="none" stroke="#3b6ea5" stroke-width="2" stroke-linejoin="round"/>` + dots + labels;
     document.getElementById("value-now").textContent = vs.at(-1).toFixed(1);
-    document.getElementById("value-range").textContent = `Start ${vs[0].toFixed(1)}, low ${lo.toFixed(1)}, high ${hi.toFixed(1)}`;
+    document.getElementById("value-range").textContent = `Start ${vs[0].toFixed(1)}, low ${lo.toFixed(1)}, high ${hi.toFixed(1)}.`;
   };
+  const gwPicker = document.getElementById("gw-picker");
+  let breakdown = [];
+  const showScores = weeks => {
+    breakdown = weeks;
+    gwPicker.replaceChildren(...[...weeks].reverse().map((w, i) => new Option(`Gameweek ${w.gameweek}: ${w.points.toFixed(1)} pts`, weeks.length - 1 - i)));
+    gwPicker.hidden = !weeks.length;
+    renderWeek();
+  };
+  const renderWeek = () => {
+    const tbl = document.getElementById("scores"), sum = document.getElementById("gw-summary");
+    tbl.innerHTML = ""; sum.innerHTML = "";
+    const w = breakdown[gwPicker.value];
+    if (!w) return;
+    const tile = (label, value) => { const d = document.createElement("div"); d.append(label); const b = document.createElement("b"); b.textContent = value; d.append(b); sum.append(d); };
+    const best = w.days.reduce((a, d) => d.points > a.points ? d : a);
+    tile("Gameweek points", w.points.toFixed(1));
+    tile("Best Gameday", `${best.points.toFixed(1)} (day ${best.day})`);
+    const cost = w.days.reduce((a, d) => a + d.trade_cost, 0);
+    if (cost) tile("Trade cost", "-" + cost.toFixed(1));
+    // One row per player seen in the Gameweek, so Trades show as a player appearing or disappearing.
+    const rows = new Map();
+    w.days.forEach((d, di) => d.players.forEach(p => {
+      if (!rows.has(p.name)) rows.set(p.name, { name: p.name, days: [], total: 0 });
+      const r = rows.get(p.name);
+      r.days[di] = p;
+      r.total += p.counted;
+    }));
+    const cell = (tr, text, tag = "td", cls = "") => { const c = document.createElement(tag); c.textContent = text; c.className = cls; tr.append(c); return c; };
+    const head = tbl.createTHead().insertRow();
+    cell(head, "Player", "th");
+    w.days.forEach(d => cell(head, "D" + d.day, "th"));
+    cell(head, "Total", "th", "tot");
+    const body = tbl.createTBody();
+    [...rows.values()].sort((a, b) => b.total - a.total).forEach(r => {
+      const tr = body.insertRow();
+      cell(tr, r.name);
+      w.days.forEach((_, di) => {
+        const p = r.days[di];
+        if (!p) return cell(tr, "-", "td", "out");
+        const c = cell(tr, (p.starter ? p.counted : p.points).toFixed(1), "td", p.starter ? "" : "bench");
+        if (p.captain && p.starter) { const b = document.createElement("span"); b.className = "cap"; b.textContent = "C"; c.append(b); }
+      });
+      cell(tr, r.total.toFixed(1), "td", "tot");
+    });
+    const foot = tbl.createTFoot();
+    const line = (label, f, cls = "") => { const tr = foot.insertRow(); cell(tr, label, "th"); w.days.forEach(d => cell(tr, f(d), "th")); cell(tr, cls, "th", "tot"); return tr; };
+    if (cost) line("Trade cost", d => d.trade_cost ? "-" + d.trade_cost.toFixed(1) : "");
+    line("Day score", d => d.points.toFixed(1)).lastChild.textContent = w.points.toFixed(1);
+  };
+  gwPicker.onchange = renderWeek;
   const showFixtures = (t, days) => {
     const tbl = document.getElementById("fixtures");
     tbl.innerHTML = "";
