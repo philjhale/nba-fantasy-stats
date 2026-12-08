@@ -19,3 +19,7 @@ x10 values, Trade cost, last Gameday points: `docs/api-notes.md`. Read before to
 ### Previewing the page
 
 Preview the page: `.claude/launch.json` config `site`; build `site/data.json` first with `python3 -m src.fetch raw && python3 -m src.transform raw site/data.json`.
+
+### Pull requests
+
+When a change is ready, branch, commit, push and open a PR without asking. Do not merge.
