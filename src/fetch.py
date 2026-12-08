@@ -1,4 +1,5 @@
 """Fetch step: save raw API responses to a directory. Any HTTP error raises -> non-zero exit."""
+import json
 import sys
 import urllib.request
 from pathlib import Path
@@ -19,4 +20,10 @@ if __name__ == "__main__":
     for i in TEAM_IDS:
         (out / f"entry-{i}.json").write_bytes(get(f"/entry/{i}/"))
         (out / f"entry-{i}-transfers.json").write_bytes(get(f"/entry/{i}/transfers/"))
-    (out / "bootstrap-static.json").write_bytes(get("/bootstrap-static/"))
+    # Lineup: last finished Gameday (not event_points, which tracks the current Gameday)
+    boot = get("/bootstrap-static/")
+    (out / "bootstrap-static.json").write_bytes(boot)
+    n = max(e["id"] for e in json.loads(boot)["events"] if e["finished"])
+    (out / f"event-{n}-live.json").write_bytes(get(f"/event/{n}/live/"))
+    for i in TEAM_IDS:
+        (out / f"picks-{i}.json").write_bytes(get(f"/entry/{i}/event/{n}/picks/"))
