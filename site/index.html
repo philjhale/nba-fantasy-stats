@@ -9,6 +9,8 @@
   select { font-size: 1rem; padding: 8px; width: 100%; }
   .tile { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin-top: 16px; }
   .tile b { display: block; font-size: 2rem; }
+  #trades { list-style: none; padding: 0; margin: 0; }
+  #trades li { padding: 8px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
   small { color: #666; }
 </style>
 </head>
@@ -16,6 +18,11 @@
 <select id="picker" aria-label="Team"></select>
 <h1 id="name"></h1>
 <div class="tile">Overall rank<b id="rank"></b></div>
+<section id="trades-section">
+  <h2>Trades</h2>
+  <ul id="trades"></ul>
+  <p id="no-trades" hidden>No Trades yet.</p>
+</section>
 <p><small id="updated"></small></p>
 <script>
 // Display only: all values come precomputed from data.json.
@@ -26,6 +33,16 @@ fetch("data.json").then(r => r.json()).then(data => {
     const t = data.teams[picker.value];
     document.getElementById("name").textContent = t.name;
     document.getElementById("rank").textContent = t.rank.toLocaleString("en-GB");
+    showTrades(t.trades || []);
+  };
+  const showTrades = trades => {
+    const ul = document.getElementById("trades");
+    ul.replaceChildren(...trades.map(tr => {
+      const li = document.createElement("li");
+      li.textContent = `${tr.date}: ${tr.player_in} in, ${tr.player_out} out`;
+      return li;
+    }));
+    document.getElementById("no-trades").hidden = trades.length > 0;
   };
   picker.onchange = show;
   show();
