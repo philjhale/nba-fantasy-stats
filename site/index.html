@@ -62,9 +62,12 @@
   .fixtures table { border-collapse: collapse; width: 100%; white-space: nowrap; }
   .fixtures th, .fixtures td { padding: 6px 8px; text-align: center; border-bottom: 1px solid #eee; }
   .fixtures th:first-child, .fixtures td:first-child { text-align: left; position: sticky; left: 0; background: #fff; }
-  .fixtures td.game { background: #dce8f5; }
+  .fixtures tbody th { font-weight: 400; }
+  .fixtures .projected, .projected-key { background: #dff3e5; color: #155c36; font-weight: 700; }
+  .fixtures td.reserve { background: #f4f4f4; color: #555; }
   .fixtures td.none { color: #999; }
-  .fixtures tfoot th { border-top: 2px solid #ccc; }
+  .fixtures tfoot tr:first-child > * { border-top: 2px solid #ccc; }
+  .fixtures tfoot tr:first-child { font-weight: 700; }
 </style>
 </head>
 <body>
@@ -117,13 +120,14 @@
   </ul>
 </section>
 <section role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden>
-  <p><small>Opponent for each player over the next Gamedays. @ is an away game. Dates are US Eastern.</small></p>
+  <p class="note"><span class="projected-key">✓</span> Projected to count. Scheduled starters count first, then scheduled bench players fill open spots in bench order.</p>
+  <p class="note">Projections use the latest available Lineup and the NBA schedule. @ is an away game. Dates are US Eastern.</p>
   <div class="fixtures"><table id="fixtures"></table></div>
 </section>
 <p><small id="updated"></small></p>
 <script>
   const whole = v => Number.isInteger(v) ? String(v) : v.toFixed(1); // points are whole today; keep a decimal if one ever appears
-// Display only: all values come precomputed from data.json.
+// Use the prefetched data.json snapshot.
 fetch("data.json").then(r => r.json()).then(data => {
   const picker = document.getElementById("picker");
   data.teams.forEach((t, i) => picker.add(new Option(t.name, i)));
@@ -254,21 +258,41 @@ fetch("data.json").then(r => r.json()).then(data => {
     const tbl = document.getElementById("fixtures");
     tbl.innerHTML = "";
     if (!t.lineup || !days.length) return;
-    const players = [...t.lineup.starters, ...t.lineup.bench];
-    const cell = (tr, text, tag = "td", cls = "") => { const c = document.createElement(tag); c.textContent = text; c.className = cls; tr.append(c); };
+    const { starters, bench } = t.lineup;
+    const players = [...starters, ...bench];
+    const projected = days.map((_, i) => {
+      const scheduledStarters = starters.filter(p => p.next?.[i]);
+      const replacements = bench.filter(p => p.next?.[i]).slice(0, 5 - scheduledStarters.length);
+      return new Set([...scheduledStarters, ...replacements]);
+    });
+    const cell = (tr, text, tag = "td", cls = "") => { const c = document.createElement(tag); c.textContent = text; c.className = cls; tr.append(c); return c; };
     const head = tbl.createTHead().insertRow();
-    ["Player", ...days, "Games"].forEach(h => cell(head, h, "th"));
+    ["Player", ...days, "Games"].forEach(h => { cell(head, h, "th").scope = "col"; });
     const body = tbl.createTBody();
     players.forEach(p => {
       const tr = body.insertRow();
-      cell(tr, p.name);
-      p.next.forEach(o => cell(tr, o || "-", "td", o ? "game" : "none"));
-      cell(tr, p.next.filter(Boolean).length);
+      cell(tr, p.name, "th").scope = "row";
+      days.forEach((_, i) => {
+        const opponent = p.next?.[i];
+        if (!opponent) {
+          cell(tr, "-", "td", "none").setAttribute("aria-label", "No scheduled game");
+          return;
+        }
+        const counts = projected[i].has(p);
+        cell(tr, counts ? `✓ ${opponent}` : opponent, "td", counts ? "projected" : "reserve")
+          .setAttribute("aria-label", `${opponent}, ${counts ? "projected to count" : "scheduled reserve"}`);
+      });
+      cell(tr, p.next?.filter(Boolean).length ?? 0);
     });
-    const foot = tbl.createTFoot().insertRow();
-    cell(foot, "Players", "th");
-    days.forEach((_, i) => cell(foot, players.filter(p => p.next[i]).length, "th"));
-    cell(foot, "", "th");
+    const foot = tbl.createTFoot();
+    const total = (label, count) => {
+      const tr = foot.insertRow();
+      cell(tr, label, "th").scope = "row";
+      days.forEach((_, i) => cell(tr, count(i)));
+      cell(tr, "");
+    };
+    total("Projected", i => projected[i].size);
+    total("Scheduled", i => players.filter(p => p.next?.[i]).length);
   };
   const showTrades = trades => {
     const ul = document.getElementById("trades");
