@@ -63,6 +63,7 @@
   .fixtures th, .fixtures td { padding: 6px 8px; text-align: center; border-bottom: 1px solid #eee; }
   .fixtures th:first-child, .fixtures td:first-child { text-align: left; position: sticky; left: 0; background: #fff; }
   .fixtures tbody th { font-weight: 400; }
+  .fixtures .fixture-group th, .fixtures .fixture-group td { background: #e9eef4; font-weight: 700; }
   .fixtures .projected, .projected-key { background: #dff3e5; color: #155c36; font-weight: 700; }
   .fixtures td.reserve { background: #f4f4f4; color: #555; }
   .fixtures td.none { color: #999; }
@@ -120,8 +121,8 @@
   </ul>
 </section>
 <section role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden>
-  <p class="note"><span class="projected-key">✓</span> Projected to count. Scheduled starters count first, then scheduled bench players fill open spots in bench order.</p>
-  <p class="note">Projections use the latest available Lineup and the NBA schedule. @ is an away game. Dates are US Eastern.</p>
+  <p class="note"><span class="projected-key">✓</span> Playing means projected to count toward your fantasy score. Scheduled starters count first, then scheduled bench players fill open spots in bench order.</p>
+  <p class="note">Not playing includes reserves and players without a game. Projections use the latest available Lineup and NBA schedule. @ is an away game. Dates are US Eastern.</p>
   <div class="fixtures"><table id="fixtures"></table></div>
 </section>
 <p><small id="updated"></small></p>
@@ -259,7 +260,6 @@ fetch("data.json").then(r => r.json()).then(data => {
     tbl.innerHTML = "";
     if (!t.lineup || !days.length) return;
     const { starters, bench } = t.lineup;
-    const players = [...starters, ...bench];
     const projected = days.map((_, i) => {
       const scheduledStarters = starters.filter(p => p.next?.[i]);
       const replacements = bench.filter(p => p.next?.[i]).slice(0, 5 - scheduledStarters.length);
@@ -268,21 +268,27 @@ fetch("data.json").then(r => r.json()).then(data => {
     const cell = (tr, text, tag = "td", cls = "") => { const c = document.createElement(tag); c.textContent = text; c.className = cls; tr.append(c); return c; };
     const head = tbl.createTHead().insertRow();
     ["Player", ...days, "Games"].forEach(h => { cell(head, h, "th").scope = "col"; });
-    const body = tbl.createTBody();
-    players.forEach(p => {
-      const tr = body.insertRow();
-      cell(tr, p.name, "th").scope = "row";
-      days.forEach((_, i) => {
-        const opponent = p.next?.[i];
-        if (!opponent) {
-          cell(tr, "-", "td", "none").setAttribute("aria-label", "No scheduled game");
-          return;
-        }
-        const counts = projected[i].has(p);
-        cell(tr, counts ? `✓ ${opponent}` : opponent, "td", counts ? "projected" : "reserve")
-          .setAttribute("aria-label", `${opponent}, ${counts ? "projected to count" : "scheduled reserve"}`);
+    [["Starters", starters], ["Bench", bench]].forEach(([label, players]) => {
+      const body = tbl.createTBody();
+      const group = body.insertRow();
+      group.className = "fixture-group";
+      cell(group, label, "th").scope = "rowgroup";
+      cell(group, "").colSpan = days.length + 1;
+      players.forEach(p => {
+        const tr = body.insertRow();
+        cell(tr, p.name, "th").scope = "row";
+        days.forEach((_, i) => {
+          const opponent = p.next?.[i];
+          if (!opponent) {
+            cell(tr, "-", "td", "none").setAttribute("aria-label", "No scheduled game");
+            return;
+          }
+          const counts = projected[i].has(p);
+          cell(tr, counts ? `✓ ${opponent}` : opponent, "td", counts ? "projected" : "reserve")
+            .setAttribute("aria-label", `${opponent}, ${counts ? "projected to count" : "scheduled reserve"}`);
+        });
+        cell(tr, p.next?.filter(Boolean).length ?? 0);
       });
-      cell(tr, p.next?.filter(Boolean).length ?? 0);
     });
     const foot = tbl.createTFoot();
     const total = (label, count) => {
@@ -291,8 +297,8 @@ fetch("data.json").then(r => r.json()).then(data => {
       days.forEach((_, i) => cell(tr, count(i)));
       cell(tr, "");
     };
-    total("Projected", i => projected[i].size);
-    total("Scheduled", i => players.filter(p => p.next?.[i]).length);
+    total("Playing", i => projected[i].size);
+    total("Not playing", i => starters.length + bench.length - projected[i].size);
   };
   const showTrades = trades => {
     const ul = document.getElementById("trades");
