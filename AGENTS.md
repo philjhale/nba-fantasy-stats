@@ -20,6 +20,10 @@ x10 values, Trade cost, last Gameday points: `docs/api-notes.md`. Read before to
 
 Preview the page: `.claude/launch.json` config `site`; build `site/data.json` first with `python3 -m src.fetch raw && python3 -m src.transform raw site/data.json`.
 
+### iPhone testing
+
+For changes that affect the site UI or how data is displayed, read the [iPhone testing guide](docs/agents/iphone-testing.md) and follow the applicable checks.
+
 ### Pull requests
 
 When a change is ready, branch, commit, push and open a PR without asking. Do not merge.
