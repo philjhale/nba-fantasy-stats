@@ -85,6 +85,22 @@
   .compare-chart .active-week { fill: #eef2f8; }
   #compare-weeks { margin-top: 12px; }
   #compare-weeks summary { cursor: pointer; font-size: .9rem; }
+  .compare-missing { color: #666; }
+  @media (max-width: 540px) {
+    body { padding: 12px; }
+    .tabs { flex-wrap: wrap; }
+    .tabs button { flex: 1 1 26%; min-height: 44px; }
+    #panel-compare .tile { padding: 12px 10px; }
+    #panel-compare .scroll { margin-top: 10px; }
+    .comparison { table-layout: fixed; font-size: .8125rem; }
+    .comparison thead th { min-width: 0; vertical-align: top; }
+    .comparison thead th:first-child { width: 31%; }
+    .comparison th, .comparison td { padding: 9px 4px; }
+    .comparison th[scope="row"] { overflow-wrap: anywhere; }
+    .comparison .team-key { display: block; margin: 0 0 5px auto; }
+    .compare-chart text { font-size: 14px; }
+    #compare-weeks summary { box-sizing: border-box; min-height: 44px; padding: 12px 0; }
+  }
 </style>
 </head>
 <body>
@@ -366,7 +382,14 @@ fetch("data.json").then(r => r.json()).then(data => {
       rows.forEach(([label, ...values]) => {
         const row = body.insertRow();
         headingCell(row, label, "row");
-        values.forEach(value => { row.insertCell().textContent = number(value); });
+        values.forEach(value => {
+          const cell = row.insertCell();
+          cell.textContent = value == null ? "—" : number(value);
+          if (value == null) {
+            cell.className = "compare-missing";
+            cell.setAttribute("aria-label", "Unavailable");
+          }
+        });
       });
     };
     const leader = Math.max(...teams.map(t => t.total_points ?? -Infinity));
@@ -412,7 +435,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     }).join("");
     const highlights = active.map((on, i) => on ?
       `<rect class="active-week" x="${48 + i * groupWidth}" y="10" width="${groupWidth}" height="210"/>` : "").join("");
-    plot.innerHTML = `<svg class="compare-chart" viewBox="0 0 ${width} 224" style="min-width: ${width}px"
+    plot.innerHTML = `<svg class="compare-chart" viewBox="0 0 ${width} 224" style="min-width: ${weeks.length > 8 ? width : 0}px"
       role="img" aria-label="Grouped bars comparing net points per Gameweek. Exact scores are available below.">
       ${highlights}${grid}${groups}</svg>`;
     document.getElementById("compare-note").hidden = !active.includes(true);
