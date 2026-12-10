@@ -69,6 +69,38 @@
   .fixtures td.none { color: #999; }
   .fixtures tfoot tr:first-child > * { border-top: 2px solid #ccc; }
   .fixtures tfoot tr:first-child { font-weight: 700; }
+  #panel-compare { --chart-blue: #245b9e; --chart-green: #137367; --chart-orange: #a64820; }
+  .compare-title { margin: 0 0 12px; font-size: 1.1rem; }
+  .comparison { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  .comparison th, .comparison td { padding: 10px 8px; text-align: right; border-bottom: 1px solid #e5e7eb; }
+  .comparison th[scope="row"], .comparison th:first-child { text-align: left; }
+  .comparison th[scope="col"] { background: #f4f6f9; }
+  .comparison td { font-variant-numeric: tabular-nums; }
+  .comparison thead th { min-width: 5rem; overflow-wrap: anywhere; }
+  .team-key { display: inline-block; width: .65em; height: .65em; margin-right: .35em; background: var(--team-color); border-radius: 2px; }
+  .compare-chart { display: block; width: 100%; }
+  .compare-chart text { fill: #555; font-size: 12px; }
+  .compare-chart line { stroke: #e0e4e9; }
+  .compare-chart .zero { stroke: #8a929d; }
+  .compare-chart .active-week { fill: #eef2f8; }
+  #compare-weeks { margin-top: 12px; }
+  #compare-weeks summary { cursor: pointer; font-size: .9rem; }
+  .compare-missing { color: #666; }
+  @media (max-width: 540px) {
+    body { padding: 12px; }
+    .tabs { flex-wrap: wrap; }
+    .tabs button { flex: 1 1 26%; min-height: 44px; }
+    #panel-compare .tile { padding: 12px 10px; }
+    #panel-compare .scroll { margin-top: 10px; }
+    .comparison { table-layout: fixed; font-size: .8125rem; }
+    .comparison thead th { min-width: 0; vertical-align: top; }
+    .comparison thead th:first-child { width: 31%; }
+    .comparison th, .comparison td { padding: 9px 4px; }
+    .comparison th[scope="row"] { overflow-wrap: anywhere; }
+    .comparison .team-key { display: block; margin: 0 0 5px auto; }
+    .compare-chart text { font-size: 14px; }
+    #compare-weeks summary { box-sizing: border-box; min-height: 44px; padding: 12px 0; }
+  }
 </style>
 </head>
 <body>
@@ -79,6 +111,7 @@
   <button role="tab" id="tab-lineup" aria-controls="panel-lineup" aria-selected="false" tabindex="-1">Lineup</button>
   <button role="tab" id="tab-scores" aria-controls="panel-scores" aria-selected="false" tabindex="-1">Scores</button>
   <button role="tab" id="tab-next" aria-controls="panel-next" aria-selected="false" tabindex="-1">Next games</button>
+  <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Team Comparison</button>
 </div>
 <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
   <div class="tiles"><div class="tile">Overall rank<b id="rank"></b></div>
@@ -124,6 +157,22 @@
   <p class="note"><span class="projected-key">✓</span> Playing means projected to count toward your fantasy score. Scheduled starters count first, then scheduled bench players fill open spots in bench order.</p>
   <p class="note">Not playing includes reserves and players without a game. Projections use the latest available Lineup and NBA schedule. @ is an away game. Dates are US Eastern.</p>
   <div class="fixtures"><table id="fixtures"></table></div>
+</section>
+<section role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" hidden>
+  <div class="tile">
+    <h2 class="compare-title" id="compare-season-title">Season standings</h2>
+    <div class="scroll"><table class="comparison" id="compare-season" aria-labelledby="compare-season-title"></table></div>
+    <p class="note">The average uses completed Gameweeks. Team value is the latest recorded squad value plus bank.</p>
+  </div>
+  <div class="tile">
+    <h2 class="compare-title" id="compare-chart-title">Points per Gameweek</h2>
+    <div class="scroll" id="compare-plot"></div>
+    <p class="note" id="compare-note" hidden>* Gameweek in progress.</p>
+    <details id="compare-weeks" hidden>
+      <summary>View Gameweek scores</summary>
+      <div class="scroll"><table class="comparison" id="compare-scores" aria-labelledby="compare-chart-title"></table></div>
+    </details>
+  </div>
 </section>
 <p><small id="updated"></small></p>
 <script>
@@ -309,6 +358,91 @@ fetch("data.json").then(r => r.json()).then(data => {
     }));
     document.getElementById("no-trades").hidden = trades.length > 0;
   };
+  const showComparison = teams => {
+    const colors = ["var(--chart-blue)", "var(--chart-green)", "var(--chart-orange)"];
+    const number = value => value == null ? "Unavailable" : value.toLocaleString("en-GB", { maximumFractionDigits: 1 });
+    const comparisonTable = (id, heading, rows) => {
+      const table = document.getElementById(id);
+      const head = table.createTHead().insertRow();
+      const headingCell = (row, label, scope) => {
+        const cell = document.createElement("th");
+        cell.scope = scope;
+        cell.textContent = label;
+        row.append(cell);
+        return cell;
+      };
+      headingCell(head, heading, "col");
+      teams.forEach((team, i) => {
+        const key = document.createElement("span");
+        key.className = "team-key";
+        key.style.setProperty("--team-color", colors[i]);
+        headingCell(head, team.name, "col").prepend(key);
+      });
+      const body = table.createTBody();
+      rows.forEach(([label, ...values]) => {
+        const row = body.insertRow();
+        headingCell(row, label, "row");
+        values.forEach(value => {
+          const cell = row.insertCell();
+          cell.textContent = value == null ? "—" : number(value);
+          if (value == null) {
+            cell.className = "compare-missing";
+            cell.setAttribute("aria-label", "Unavailable");
+          }
+        });
+      });
+    };
+    const leader = Math.max(...teams.map(t => t.total_points ?? -Infinity));
+    comparisonTable("compare-season", "Metric", [
+      ["Total points", ...teams.map(t => t.total_points)],
+      ["Points behind leader", ...teams.map(t => t.total_points == null ? null : leader - t.total_points)],
+      ["Overall rank", ...teams.map(t => t.rank)],
+      ["Avg. points per Gameweek", ...teams.map(t => t.average_points)],
+      ["Team value", ...teams.map(t => t.values?.at(-1)?.value)],
+    ]);
+
+    const weekly = teams.map(t => new Map((t.gameweeks || []).map(w => [w.gameweek, w])));
+    const weeks = [...new Set(weekly.flatMap(team => [...team.keys()]))].sort((a, b) => a - b);
+    const plot = document.getElementById("compare-plot");
+    if (!weeks.length) {
+      plot.textContent = "Gameweek scores are unavailable.";
+      return;
+    }
+    const scores = weeks.map(week => weekly.map(team => team.get(week)));
+    const active = scores.map(entries => entries.some(w => w?.in_progress));
+    const labels = weeks.map((week, i) => "GW" + week + (active[i] ? "*" : ""));
+    const points = weekly.flatMap(team => [...team.values()].map(w => w.points));
+    const peak = Math.max(1, ...points);
+    const step = 10 ** Math.floor(Math.log10(peak));
+    const upper = Math.ceil(peak / step) * step;
+    const lower = Math.floor(Math.min(0, ...points) / step) * step;
+    const y = value => 14 + 180 * (upper - value) / (upper - lower);
+    const width = Math.max(420, 58 + weeks.length * 31);
+    const groupWidth = (width - 58) / weeks.length;
+    const barWidth = Math.min(22, (groupWidth - 5) / teams.length);
+    const grid = [...new Set([upper, Math.round((upper + lower) / 2), 0, lower])].map(value =>
+      `<line x1="48" x2="${width - 10}" y1="${y(value)}" y2="${y(value)}" class="${value === 0 ? "zero" : ""}"/>
+       <text x="42" y="${y(value) + 4}" text-anchor="end">${number(value)}</text>`).join("");
+    const groups = scores.map((entries, i) => {
+      const x = 48 + i * groupWidth;
+      const bars = entries.map((week, j) => {
+        if (week?.points == null) return "";
+        const barX = x + (groupWidth - teams.length * barWidth) / 2 + j * barWidth;
+        return `<rect x="${barX}" y="${Math.min(y(week.points), y(0))}" width="${barWidth - 1}"
+          height="${Math.max(1, Math.abs(y(week.points) - y(0)))}" fill="${colors[j]}"><title>${number(week.points)} pts</title></rect>`;
+      }).join("");
+      return bars + `<text x="${x + groupWidth / 2}" y="214" text-anchor="middle">${labels[i]}</text>`;
+    }).join("");
+    const highlights = active.map((on, i) => on ?
+      `<rect class="active-week" x="${48 + i * groupWidth}" y="10" width="${groupWidth}" height="210"/>` : "").join("");
+    plot.innerHTML = `<svg class="compare-chart" viewBox="0 0 ${width} 224" style="min-width: ${weeks.length > 8 ? width : 0}px"
+      role="img" aria-label="Grouped bars comparing net points per Gameweek. Exact scores are available below.">
+      ${highlights}${grid}${groups}</svg>`;
+    document.getElementById("compare-note").hidden = !active.includes(true);
+    document.getElementById("compare-weeks").hidden = false;
+    comparisonTable("compare-scores", "Gameweek", scores.map((entries, i) => [labels[i], ...entries.map(w => w?.points)]));
+  };
+  showComparison(data.teams);
   const KEY = "selectedTeam";
   try {
     const saved = data.teams.findIndex(t => t.name === localStorage.getItem(KEY));
@@ -320,12 +454,20 @@ fetch("data.json").then(r => r.json()).then(data => {
   };
   show();
   const tabs = [...document.querySelectorAll("[role=tab]")];
-  const select = tab => tabs.forEach(b => {
-    const on = b === tab;
-    b.setAttribute("aria-selected", on);
-    b.tabIndex = on ? 0 : -1;
-    document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
-  });
+  const compareTab = document.getElementById("tab-compare");
+  const name = document.getElementById("name");
+  const select = tab => {
+    const comparing = tab === compareTab;
+    picker.hidden = comparing;
+    name.textContent = comparing ? "Team Comparison" : data.teams[picker.value].name;
+    tabs.forEach(b => {
+      const on = b === tab;
+      b.setAttribute("aria-selected", on);
+      b.tabIndex = on ? 0 : -1;
+      document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
+    });
+  };
+  if (location.hash === "#compare") select(compareTab);
   tabs.forEach((b, i) => {
     b.onclick = () => select(b);
     b.onkeydown = e => {
