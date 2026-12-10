@@ -23,3 +23,7 @@ Preview the page: `.claude/launch.json` config `site`; build `site/data.json` fi
 ### Pull requests
 
 When a change is ready, branch, commit, push and open a PR without asking. Do not merge.
+
+### UI changes
+
+Follow the UI style rules in `CODING_STANDARDS.md` and reuse the shared styles in `site/index.html`. Review all five tabs at desktop and phone widths.

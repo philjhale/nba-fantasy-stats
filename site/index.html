@@ -5,107 +5,132 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NBA Fantasy Team Stats</title>
 <style>
-  :root { color-scheme: light; }
-  html { background: #fff; }
-  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; background: #fff; color: #222; }
-  select { background: #fff; color: #222; }
-  .tabs button { color: #222; }
-  select { font-size: 1rem; padding: 8px; width: 100%; }
-  .tiles { display: flex; gap: 12px; }
-  .tiles .tile { flex: 1; }
-  .tile { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin-top: 16px; }
-  .tile b { display: block; font-size: 2rem; }
-  .lineup { width: 100%; border-collapse: collapse; margin-top: 16px; }
-  .lineup th, .lineup td { padding: 6px 4px; text-align: right; border-bottom: 1px solid #eee; }
-  .lineup th:first-child, .lineup td:first-child { text-align: left; }
-  .lineup .grp { text-align: left; background: #f4f4f4; }
-  .lineup .news { color: #b00; display: block; font-size: .8rem; }
-  .lineup .nba { color: #666; font-size: .8rem; display: block; }
-  .cap { background: #222; color: #fff; border-radius: 4px; padding: 0 4px; font-size: .75rem; margin-left: 4px; }
-  .chart { display: flex; align-items: flex-end; gap: 4px; height: 160px; position: relative; margin-top: 8px; }
-  .bar { flex: 1; background: #3b6ea5; position: relative; min-width: 0; }
-  .bar.live { background: #a9c3e0; }
-  .bar span { position: absolute; top: -1.3em; left: 0; right: 0; text-align: center; font-size: .7rem; }
-  .avg { position: absolute; left: 0; right: 0; border-top: 2px dashed #c0392b; pointer-events: none; }
-  .axis { display: flex; gap: 4px; font-size: .7rem; text-align: center; }
-  .axis span { flex: 1; min-width: 0; }
-  #trades { list-style: none; padding: 0; margin: 0; }
-  #trades li { padding: 8px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
-  small { color: #666; }
+  :root {
+    color-scheme: light;
+    --canvas: #f6f8fb;
+    --surface: #fff;
+    --subtle: #edf2f8;
+    --ink: #202c3a;
+    --muted: #526173;
+    --line: #d7e0ea;
+    --accent: #245b9e;
+    --accent-soft: #a9c3e0;
+    --positive: #155c36;
+    --positive-soft: #dff3e5;
+    --negative: #a12824;
+    --chart-green: #137367;
+    --chart-orange: #a64820;
+    --radius: 8px;
+    --gap: 12px;
+    --section-gap: 16px;
+    --pad: 12px;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--canvas); }
+  body { font: 1rem/1.45 system-ui, sans-serif; max-width: 792px; margin: 0 auto; padding: var(--section-gap); color: var(--ink); }
+  .masthead { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: var(--gap); margin-bottom: var(--section-gap); }
+  h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; }
+  select { width: 100%; min-height: 44px; padding: 8px var(--pad); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; }
+  .masthead select { flex: 0 1 16rem; min-width: 0; }
+  :where(button, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  small, .note, .legend { color: var(--muted); }
   [hidden] { display: none !important; }
-  .tabs { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid #ccc; }
-  .tabs { overflow-x: auto; }
-  .tabs button { flex: 1; white-space: nowrap; font: inherit; padding: 10px 6px; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer; }
-  .tabs button[aria-selected="true"] { border-bottom-color: #3b6ea5; font-weight: 700; }
-  .tile b.small { font-size: 1.6rem; }
-  .note { color: #555; font-size: .85rem; margin: 12px 0 0; }
-  .note b { color: #222; }
-  .legend { list-style: none; padding: 0; margin: 12px 0 0; color: #555; font-size: .85rem; }
-  .legend li { padding: 3px 0; }
-  #value-chart text { font-size: 8px; fill: #666; text-anchor: middle; }
-  #value-chart text.val { fill: #222; font-weight: 700; }
-  .scroll, .fixtures { overflow-x: auto; margin-top: 16px; }
-  .scores { border-collapse: collapse; width: 100%; font-size: .75rem; white-space: nowrap; }
-  .scores th, .scores td { padding: 6px 3px; text-align: right; border-bottom: 1px solid #eee; }
-  .scores th:first-child, .scores td:first-child { text-align: left; position: sticky; left: 0; background: #fff; max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; }
-  .scores td.bench { color: #999; font-style: italic; }
-  .scores td.out { color: #ccc; }
-  .scores td.tot, .scores th.tot { font-weight: 700; border-left: 1px solid #ccc; }
-  .scores tfoot th { border-top: 2px solid #ccc; }
-  .scores .mv { display: block; font-size: .6rem; font-weight: 700; }
-  .scores .mv.in { color: #1e7d32; }
-  .scores .mv.outp { color: #b00; }
-  .scores .cap { margin-left: 1px; padding: 0 3px; font-size: .6rem; }
-  .gwsum { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0 0; }
-  .gwsum div { flex: 1 1 6rem; border: 1px solid #ccc; border-radius: 8px; padding: 8px 12px; }
-  .gwsum b { display: block; font-size: 1.4rem; }
-  .fixtures table { border-collapse: collapse; width: 100%; white-space: nowrap; }
-  .fixtures th, .fixtures td { padding: 6px 8px; text-align: center; border-bottom: 1px solid #eee; }
-  .fixtures th:first-child, .fixtures td:first-child { text-align: left; position: sticky; left: 0; background: #fff; }
-  .fixtures tbody th { font-weight: 400; }
-  .fixtures .fixture-group th, .fixtures .fixture-group td { background: #e9eef4; font-weight: 700; }
-  .fixtures .projected, .projected-key { background: #dff3e5; color: #155c36; font-weight: 700; }
-  .fixtures td.reserve { background: #f4f4f4; color: #555; }
-  .fixtures td.none { color: #999; }
-  .fixtures tfoot tr:first-child > * { border-top: 2px solid #ccc; }
+
+  .tabs { display: flex; gap: 4px; padding: 4px; }
+  .tabs, .surface { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .tabs button { flex: 1; min-height: 44px; padding: 6px; border: 0; border-radius: calc(var(--radius) - 2px); background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+  .tabs button:hover { background: var(--subtle); color: var(--ink); }
+  .tabs button[aria-selected="true"] { background: var(--subtle); color: var(--accent); font-weight: 700; }
+  [role="tabpanel"] { display: grid; gap: var(--section-gap); margin-top: var(--section-gap); }
+  .card { min-width: 0; padding: var(--pad); }
+  .section-title { margin: 0 0 var(--gap); font-size: 1rem; }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+  .gwsum { display: flex; gap: var(--gap); flex-wrap: wrap; }
+  .gwsum:empty { display: none; }
+  .gwsum .metric { flex: 1 1 8rem; }
+  .metric { color: var(--muted); font-size: .875rem; }
+  .metric strong, .value-now { display: block; color: var(--ink); font-size: 1.6rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+  .scroll { min-width: 0; overflow-x: auto; }
+  .table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
+  .table th, .table td { padding: 8px; text-align: right; border-bottom: 1px solid var(--line); }
+  .table th:first-child, .table td:first-child { text-align: left; }
+  .table thead th, .table .group > *, .table tfoot th:first-child { background: var(--subtle); }
+  .table .group > * { font-weight: 700; }
+  .table tfoot tr:first-child > * { border-top: 2px solid var(--line); }
+  .table > :last-child > tr:last-child > * { border-bottom: 0; }
+  .table:empty { display: none; }
+  .surface:has(> .table:empty) { display: none; }
+  .lineup { min-width: 22rem; }
+  .lineup .news, .lineup .nba { display: block; font-size: .8rem; }
+  .lineup .nba, .bench-text, .compare-missing { color: var(--muted); }
+  .lineup .news, .negative { color: var(--negative); }
+  .positive { color: var(--positive); }
+  .cap { background: var(--ink); color: var(--surface); border-radius: 4px; padding: 0 4px; font-size: .75rem; margin-left: 4px; }
+  .scores, .fixtures { white-space: nowrap; }
+  :is(.scores, .fixtures) :is(th, td):first-child { position: sticky; left: 0; }
+  :is(.scores, .fixtures) tbody tr:not(.group) > :first-child { background: var(--surface); }
+  .scores td:first-child { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+  .scores td.bench { color: var(--muted); font-style: italic; }
+  .scores td.out, .fixtures td.none { color: var(--muted); }
+  .scores .tot { font-weight: 700; border-left: 1px solid var(--line); }
+  .scores .mv { display: block; font-size: .7rem; font-weight: 700; }
+  .fixtures :is(th, td):not(:first-child) { text-align: center; }
+  .fixtures tbody th[scope="row"] { font-weight: 400; }
+  .fixtures .projected, .projected-key { background: var(--positive-soft); color: var(--positive); font-weight: 700; }
+  .fixtures td.reserve { background: var(--subtle); color: var(--muted); }
   .fixtures tfoot tr:first-child { font-weight: 700; }
-  #panel-compare { --chart-blue: #245b9e; --chart-green: #137367; --chart-orange: #a64820; }
-  .compare-title { margin: 0 0 12px; font-size: 1.1rem; }
-  .comparison { border-collapse: collapse; width: 100%; font-size: .9rem; }
-  .comparison th, .comparison td { padding: 10px 8px; text-align: right; border-bottom: 1px solid #e5e7eb; }
-  .comparison th[scope="row"], .comparison th:first-child { text-align: left; }
-  .comparison th[scope="col"] { background: #f4f6f9; }
-  .comparison td { font-variant-numeric: tabular-nums; }
+  .comparison th[scope="row"] { text-align: left; }
   .comparison thead th { min-width: 5rem; overflow-wrap: anywhere; }
   .team-key { display: inline-block; width: .65em; height: .65em; margin-right: .35em; background: var(--team-color); border-radius: 2px; }
+
+  .note, .legend { font-size: .85rem; margin: 0; }
+  .note + .note, .card .note { margin-top: var(--gap); }
+  .note b { color: var(--ink); }
+  .legend, #trades { list-style: none; padding: 0; margin: 0; }
+  .legend li + li { margin-top: 4px; }
+  #trades li { padding: 8px 0; overflow-wrap: anywhere; }
+  #trades li + li { border-top: 1px solid var(--line); }
+  #no-trades { margin: 0; }
+
+  .chart { display: flex; align-items: flex-end; gap: 4px; height: 160px; position: relative; margin-top: 24px; }
+  .bar { flex: 1; background: var(--accent); position: relative; min-width: 0; }
+  .bar.live { background: var(--accent-soft); }
+  .bar span { position: absolute; top: -1.3em; left: 0; right: 0; text-align: center; font-size: .7rem; }
+  .avg { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--negative); pointer-events: none; }
+  .axis { display: flex; gap: 4px; margin-bottom: var(--gap); color: var(--muted); font-size: .7rem; text-align: center; }
+  .axis span { flex: 1; min-width: 0; }
+  #value-chart { display: block; }
+  #value-chart text { font-size: 8px; fill: var(--muted); text-anchor: middle; }
+  #value-chart text.val { fill: var(--ink); font-weight: 700; }
   .compare-chart { display: block; width: 100%; }
-  .compare-chart text { fill: #555; font-size: 12px; }
-  .compare-chart line { stroke: #e0e4e9; }
-  .compare-chart .zero { stroke: #8a929d; }
-  .compare-chart .active-week { fill: #eef2f8; }
-  #compare-weeks { margin-top: 12px; }
-  #compare-weeks summary { cursor: pointer; font-size: .9rem; }
-  .compare-missing { color: #666; }
+  .compare-chart text { fill: var(--muted); font-size: 12px; }
+  .compare-chart line { stroke: var(--line); }
+  .compare-chart .zero { stroke: var(--muted); }
+  .compare-chart .active-week { fill: var(--subtle); }
+  #compare-weeks { margin-top: var(--gap); }
+  #compare-weeks summary { width: fit-content; min-height: 44px; padding: 10px 0; color: var(--accent); cursor: pointer; font-size: .875rem; }
+
   @media (max-width: 540px) {
-    body { padding: 12px; }
+    body { padding: var(--gap); }
+    .masthead select { flex-basis: 50%; }
     .tabs { flex-wrap: wrap; }
-    .tabs button { flex: 1 1 26%; min-height: 44px; }
-    #panel-compare .tile { padding: 12px 10px; }
-    #panel-compare .scroll { margin-top: 10px; }
+    .tabs button { flex: 1 1 26%; }
+    .table :is(th, td) { padding: 7px 5px; }
     .comparison { table-layout: fixed; font-size: .8125rem; }
     .comparison thead th { min-width: 0; vertical-align: top; }
     .comparison thead th:first-child { width: 31%; }
-    .comparison th, .comparison td { padding: 9px 4px; }
     .comparison th[scope="row"] { overflow-wrap: anywhere; }
     .comparison .team-key { display: block; margin: 0 0 5px auto; }
     .compare-chart text { font-size: 14px; }
-    #compare-weeks summary { box-sizing: border-box; min-height: 44px; padding: 12px 0; }
   }
 </style>
 </head>
 <body>
-<select id="picker" aria-label="Team"></select>
-<h1 id="name"></h1>
+<header class="masthead">
+  <h1 id="name"></h1>
+  <select id="picker" aria-label="Team"></select>
+</header>
 <div class="tabs" role="tablist" aria-label="Sections">
   <button role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
   <button role="tab" id="tab-lineup" aria-controls="panel-lineup" aria-selected="false" tabindex="-1">Lineup</button>
@@ -114,27 +139,28 @@
   <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Team Comparison</button>
 </div>
 <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
-  <div class="tiles"><div class="tile">Overall rank<b id="rank"></b></div>
-  <div class="tile">Total points<b id="total"></b></div></div>
+  <div class="tiles"><div class="surface card metric">Overall rank<strong id="rank"></strong></div>
+  <div class="surface card metric">Total points<strong id="total"></strong></div></div>
   <div class="tiles" id="records">
-    <div class="tile">Best Gameday<b id="best"></b><small id="best-name"></small></div>
-    <div class="tile">Worst Gameday<b id="worst"></b><small id="worst-name"></small></div></div>
-  <div class="tile" id="points-tile"><b style="font-size:1rem">Points per Gameweek</b>
-    <div class="chart" id="chart" style="margin-top:24px"></div><div class="axis" id="axis"></div>
+    <div class="surface card metric">Best Gameday<strong id="best"></strong><small id="best-name"></small></div>
+    <div class="surface card metric">Worst Gameday<strong id="worst"></strong><small id="worst-name"></small></div></div>
+  <div class="surface card" id="points-tile"><h2 class="section-title">Points per Gameweek</h2>
+    <div class="chart" id="chart"></div><div class="axis" id="axis"></div>
     <small id="avg"></small></div>
-  <div class="tile" id="value-tile"><b style="font-size:1rem">Team value</b> <small>squad plus bank, end of each Gameweek</small>
-    <b class="small" id="value-now"></b>
+  <div class="surface card" id="value-tile"><h2 class="section-title">Team value</h2>
+    <strong class="value-now" id="value-now"></strong>
+    <small>squad plus bank, end of each Gameweek</small>
     <svg id="value-chart" viewBox="0 0 300 140" width="100%" role="img" aria-label="Team value per Gameweek"></svg>
     <small id="value-range"></small><small> Dots and numbers on the bottom axis mark each Gameweek (GW).</small></div>
 </section>
 <section role="tabpanel" id="panel-lineup" aria-labelledby="tab-lineup" hidden>
-  <table class="lineup" id="lineup"></table>
+  <div class="surface scroll"><table class="table lineup" id="lineup"></table></div>
   <p class="note"><b>Total</b>: player's season points so far.<br>
     <b>Last</b>: points in the last finished Gameday.<br>
     <b>Avg</b>: season average points per game.<br>
     <b>Value</b>: Avg divided by Price, so points per unit of price. Higher is better value: a cheap player with a good Avg scores high.</p>
-  <section id="trades-section">
-    <h2>Trades</h2>
+  <section class="surface card" id="trades-section">
+    <h2 class="section-title">Trades</h2>
     <ul id="trades"></ul>
     <p id="no-trades" hidden>No Trades yet.</p>
   </section>
@@ -142,35 +168,37 @@
 <section role="tabpanel" id="panel-scores" aria-labelledby="tab-scores" hidden>
   <select id="gw-picker" aria-label="Gameweek"></select>
   <div class="gwsum" id="gw-summary"></div>
-  <div class="scroll"><table class="scores" id="scores"></table></div>
+  <div class="surface scroll"><table class="table scores" id="scores"></table></div>
   <ul class="legend">
     <li>Each column is a Gameday (D1, D2 ...).</li>
     <li><b>C</b>: Captain, scores double. Set per Gameweek.</li>
-    <li><b style="color:#1e7d32">In D3</b>: Traded in, on the Team from Gameday 3.</li>
-    <li><b style="color:#b00">Out D3</b>: Traded out, off the Team from Gameday 3.</li>
-    <li>Starters show points counted. <i style="color:#999">Grey italic</i> is a bench player: scored but not counted.</li>
+    <li><b class="positive">In D3</b>: Traded in, on the Team from Gameday 3.</li>
+    <li><b class="negative">Out D3</b>: Traded out, off the Team from Gameday 3.</li>
+    <li>Starters show points counted. <i class="bench-text">Grey italic</i> is a bench player: scored but not counted.</li>
     <li>A dash means not on the Team that day.</li>
     <li>Day score is net of Trade cost.</li>
   </ul>
 </section>
 <section role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden>
-  <p class="note"><span class="projected-key">✓</span> Playing means projected to count toward your fantasy score. Scheduled starters count first, then scheduled bench players fill open spots in bench order.</p>
-  <p class="note">Not playing includes reserves and players without a game. Projections use the latest available Lineup and NBA schedule. @ is an away game. Dates are US Eastern.</p>
-  <div class="fixtures"><table id="fixtures"></table></div>
+  <div class="notes">
+    <p class="note"><span class="projected-key">✓</span> Playing means projected to count toward your fantasy score. Scheduled starters count first, then scheduled bench players fill open spots in bench order.</p>
+    <p class="note">Not playing includes reserves and players without a game. Projections use the latest available Lineup and NBA schedule. @ is an away game. Dates are US Eastern.</p>
+  </div>
+  <div class="surface scroll"><table class="table fixtures" id="fixtures"></table></div>
 </section>
 <section role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" hidden>
-  <div class="tile">
-    <h2 class="compare-title" id="compare-season-title">Season standings</h2>
-    <div class="scroll"><table class="comparison" id="compare-season" aria-labelledby="compare-season-title"></table></div>
+  <div class="surface card">
+    <h2 class="section-title" id="compare-season-title">Season standings</h2>
+    <div class="scroll"><table class="table comparison" id="compare-season" aria-labelledby="compare-season-title"></table></div>
     <p class="note">The average uses completed Gameweeks. Team value is the latest recorded squad value plus bank.</p>
   </div>
-  <div class="tile">
-    <h2 class="compare-title" id="compare-chart-title">Points per Gameweek</h2>
+  <div class="surface card">
+    <h2 class="section-title" id="compare-chart-title">Points per Gameweek</h2>
     <div class="scroll" id="compare-plot"></div>
     <p class="note" id="compare-note" hidden>* Gameweek in progress.</p>
     <details id="compare-weeks" hidden>
       <summary>View Gameweek scores</summary>
-      <div class="scroll"><table class="comparison" id="compare-scores" aria-labelledby="compare-chart-title"></table></div>
+      <div class="scroll"><table class="table comparison" id="compare-scores" aria-labelledby="compare-chart-title"></table></div>
     </details>
   </div>
 </section>
@@ -206,13 +234,16 @@ fetch("data.json").then(r => r.json()).then(data => {
     tbl.innerHTML = "";
     if (!t.lineup) return;
     const cell = (tr, text, tag = "td") => { const c = document.createElement(tag); c.textContent = text; tr.append(c); return c; };
-    const head = tbl.insertRow();
+    const head = tbl.createTHead().insertRow();
     ["Player", "Price", "Total", "Last", "Avg"].forEach(h => cell(head, h, "th"));
     cell(head, "Value", "th").title = "Season average points divided by price";
     [["Starters", t.lineup.starters], ["Bench", t.lineup.bench]].forEach(([label, ps]) => {
-      const g = cell(tbl.insertRow(), label); g.colSpan = 6; g.className = "grp";
+      const body = tbl.createTBody();
+      const group = body.insertRow();
+      group.className = "group";
+      const g = cell(group, label, "th"); g.colSpan = 6; g.scope = "rowgroup";
       ps.forEach(p => {
-        const tr = tbl.insertRow();
+        const tr = body.insertRow();
         const c = cell(tr, p.name);
         if (p.captain) { const b = document.createElement("span"); b.className = "cap"; b.textContent = "C"; c.append(b); }
         const sub = (cls, text) => { const d = document.createElement("span"); d.className = cls; d.textContent = text; c.append(d); };
@@ -238,13 +269,13 @@ fetch("data.json").then(r => r.json()).then(data => {
     const L = 16, R = 284, top = 22, bottom = 108, n = vs.length;
     const x = i => L + i / (n - 1 || 1) * (R - L), y = v => bottom - (v - lo) / span * (bottom - top);
     const every = Math.ceil(n / 10); // keep Gameweek labels readable when there are many
-    const marks = values.map((v, i) => `<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${top - 6}" y2="${bottom + 6}" stroke="#ddd" stroke-dasharray="2 2"/>` +
+    const marks = values.map((v, i) => `<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${top - 6}" y2="${bottom + 6}" stroke="var(--line)" stroke-dasharray="2 2"/>` +
       (i % every === 0 || i === n - 1 ? `<text x="${x(i).toFixed(1)}" y="124">GW${v.gameweek}</text>` : "")).join("");
     const line = vs.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-    const dots = vs.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="#3b6ea5"/>`).join("");
+    const dots = vs.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="var(--accent)"/>`).join("");
     const labels = [0, n - 1].filter((i, k, a) => a.indexOf(i) === k).map(i => `<text class="val" x="${x(i).toFixed(1)}" y="${(y(vs[i]) - 7).toFixed(1)}">${vs[i].toFixed(1)}</text>`).join("");
     document.getElementById("value-chart").innerHTML = marks +
-      `<polyline points="${line}" fill="none" stroke="#3b6ea5" stroke-width="2" stroke-linejoin="round"/>` + dots + labels;
+      `<polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>` + dots + labels;
     document.getElementById("value-now").textContent = vs.at(-1).toFixed(1);
     document.getElementById("value-range").textContent = `Start ${vs[0].toFixed(1)}, low ${lo.toFixed(1)}, high ${hi.toFixed(1)}.`;
   };
@@ -261,7 +292,14 @@ fetch("data.json").then(r => r.json()).then(data => {
     tbl.innerHTML = ""; sum.innerHTML = "";
     const w = breakdown[gwPicker.value];
     if (!w) return;
-    const tile = (label, value) => { const d = document.createElement("div"); d.append(label); const b = document.createElement("b"); b.textContent = value; d.append(b); sum.append(d); };
+    const tile = (label, value) => {
+      const card = document.createElement("div");
+      card.className = "surface card metric";
+      const metric = document.createElement("strong");
+      metric.textContent = value;
+      card.append(label, metric);
+      sum.append(card);
+    };
     const best = w.days.reduce((a, d) => d.points > a.points ? d : a);
     tile("Gameweek points", whole(w.points));
     tile("Best Gameday", `${whole(best.points)} (day ${best.day})`);
@@ -289,8 +327,8 @@ fetch("data.json").then(r => r.json()).then(data => {
       const seen = w.days.map((_, di) => !!r.days[di]);
       const first = seen.indexOf(true), last = seen.lastIndexOf(true);
       const mv = (text, cls) => { const m = document.createElement("span"); m.className = "mv " + cls; m.textContent = text; name.append(m); };
-      if (first > 0) mv("In D" + w.days[first].day, "in");
-      if (last < w.days.length - 1) mv("Out D" + w.days[last + 1].day, "outp");
+      if (first > 0) mv("In D" + w.days[first].day, "positive");
+      if (last < w.days.length - 1) mv("Out D" + w.days[last + 1].day, "negative");
       w.days.forEach((_, di) => {
         const p = r.days[di];
         if (!p) return cell(tr, "-", "td", "out");
@@ -320,7 +358,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     [["Starters", starters], ["Bench", bench]].forEach(([label, players]) => {
       const body = tbl.createTBody();
       const group = body.insertRow();
-      group.className = "fixture-group";
+      group.className = "group";
       cell(group, label, "th").scope = "rowgroup";
       cell(group, "").colSpan = days.length + 1;
       players.forEach(p => {
@@ -359,7 +397,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("no-trades").hidden = trades.length > 0;
   };
   const showComparison = teams => {
-    const colors = ["var(--chart-blue)", "var(--chart-green)", "var(--chart-orange)"];
+    const colors = ["var(--accent)", "var(--chart-green)", "var(--chart-orange)"];
     const number = value => value == null ? "Unavailable" : value.toLocaleString("en-GB", { maximumFractionDigits: 1 });
     const comparisonTable = (id, heading, rows) => {
       const table = document.getElementById(id);
