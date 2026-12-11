@@ -32,7 +32,7 @@
   h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; }
   select { width: 100%; min-height: 44px; padding: 8px var(--pad); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; }
   .masthead select { flex: 0 1 16rem; min-width: 0; }
-  :where(button, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :where(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   small, .note, .legend { color: var(--muted); }
   [hidden] { display: none !important; }
 
@@ -109,7 +109,6 @@
   .compare-chart .zero { stroke: var(--muted); }
   .compare-chart .active-week { fill: var(--subtle); }
   #compare-weeks { margin-top: var(--gap); }
-  #compare-weeks summary { width: fit-content; min-height: 44px; padding: 10px 0; color: var(--accent); cursor: pointer; font-size: .875rem; }
 
   @media (max-width: 540px) {
     body { padding: var(--gap); }
@@ -196,10 +195,10 @@
     <h2 class="section-title" id="compare-chart-title">Points per Gameweek</h2>
     <div class="scroll" id="compare-plot"></div>
     <p class="note" id="compare-note" hidden>* Gameweek in progress.</p>
-    <details id="compare-weeks" hidden>
-      <summary>View Gameweek scores</summary>
-      <div class="scroll"><table class="table comparison" id="compare-scores" aria-labelledby="compare-chart-title"></table></div>
-    </details>
+    <div id="compare-weeks" hidden>
+      <h3 class="section-title" id="compare-scores-title">Gameweek scores</h3>
+      <div class="scroll"><table class="table comparison" id="compare-scores" aria-labelledby="compare-scores-title"></table></div>
+    </div>
   </div>
 </section>
 <p><small id="updated"></small></p>
