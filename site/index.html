@@ -399,7 +399,7 @@ fetch("data.json").then(r => r.json()).then(data => {
   const showComparison = teams => {
     const colors = ["var(--accent)", "var(--chart-green)", "var(--chart-orange)"];
     const number = value => value == null ? "Unavailable" : value.toLocaleString("en-GB", { maximumFractionDigits: 1 });
-    const comparisonTable = (id, heading, rows) => {
+    const comparisonTable = (id, heading, rows, highlightHighest = false) => {
       const table = document.getElementById(id);
       const head = table.createTHead().insertRow();
       const headingCell = (row, label, scope) => {
@@ -420,12 +420,17 @@ fetch("data.json").then(r => r.json()).then(data => {
       rows.forEach(([label, ...values]) => {
         const row = body.insertRow();
         headingCell(row, label, "row");
+        const highest = highlightHighest ? Math.max(...values.map(value => value ?? -Infinity)) : null;
         values.forEach(value => {
           const cell = row.insertCell();
           cell.textContent = value == null ? "—" : number(value);
           if (value == null) {
             cell.className = "compare-missing";
             cell.setAttribute("aria-label", "Unavailable");
+          } else if (value === highest) {
+            const score = document.createElement("strong");
+            score.textContent = cell.textContent;
+            cell.replaceChildren(score);
           }
         });
       });
@@ -478,7 +483,8 @@ fetch("data.json").then(r => r.json()).then(data => {
       ${highlights}${grid}${groups}</svg>`;
     document.getElementById("compare-note").hidden = !active.includes(true);
     document.getElementById("compare-weeks").hidden = false;
-    comparisonTable("compare-scores", "Gameweek", scores.map((entries, i) => [labels[i], ...entries.map(w => w?.points)]));
+    const scoreRows = scores.map((entries, i) => [labels[i], ...entries.map(w => w?.points)]);
+    comparisonTable("compare-scores", "Gameweek", scoreRows, true);
   };
   showComparison(data.teams);
   const KEY = "selectedTeam";
