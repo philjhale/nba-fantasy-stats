@@ -180,8 +180,8 @@
 </section>
 <section role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden>
   <div class="notes">
-    <p class="note"><span class="projected-key">✓</span> Playing means projected to count toward your fantasy score. Scheduled starters count first, then scheduled bench players fill open spots in bench order.</p>
-    <p class="note">Not playing includes reserves and players without a game. Projections use the latest available Lineup and NBA schedule. @ is an away game. Dates are US Eastern.</p>
+    <p class="note"><span class="projected-key">✓</span> Marks a fixture projected to count toward your fantasy score. Scheduled starters count first, then scheduled bench players fill open spots in bench order.</p>
+    <p class="note">A dash means no fixture. Projections use the latest available Lineup and NBA schedule. @ is an away game. Dates are US Eastern.</p>
   </div>
   <div class="surface scroll"><table class="table fixtures" id="fixtures"></table></div>
 </section>
@@ -346,6 +346,8 @@ fetch("data.json").then(r => r.json()).then(data => {
     tbl.innerHTML = "";
     if (!t.lineup || !days.length) return;
     const { starters, bench } = t.lineup;
+    const players = [...starters, ...bench];
+    const scheduled = days.map((_, i) => players.filter(p => p.next?.[i]).length);
     const projected = days.map((_, i) => {
       const scheduledStarters = starters.filter(p => p.next?.[i]);
       const replacements = bench.filter(p => p.next?.[i]).slice(0, 5 - scheduledStarters.length);
@@ -383,8 +385,9 @@ fetch("data.json").then(r => r.json()).then(data => {
       days.forEach((_, i) => cell(tr, count(i)));
       cell(tr, "");
     };
-    total("Playing", i => projected[i].size);
-    total("Not playing", i => starters.length + bench.length - projected[i].size);
+    total("Fixture (scoring)", i => projected[i].size);
+    total("Fixture (not scoring)", i => scheduled[i] - projected[i].size);
+    total("No fixture", i => players.length - scheduled[i]);
   };
   const showTrades = trades => {
     const ul = document.getElementById("trades");
