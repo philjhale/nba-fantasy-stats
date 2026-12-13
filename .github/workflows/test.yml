@@ -14,3 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 -m unittest
+  standings-webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install playwright==1.62.0
+      - run: python3 -m playwright install --with-deps webkit
+      - run: python3 -m tests.standings_webkit
