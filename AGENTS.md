@@ -28,7 +28,7 @@ For changes that affect the site UI or how data is displayed, read the [iPhone t
 
 When a change is ready, branch, commit, push and open a PR without asking. Do not merge.
 
-For any visual changes, attach a screenshot to the PR description.
+Visual changes require a [screenshot verified in the GitHub PR description](docs/agents/pr-screenshots.md).
 
 ### UI changes
 
