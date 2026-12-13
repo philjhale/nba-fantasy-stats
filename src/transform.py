@@ -176,7 +176,16 @@ def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=N
     fixtures: /fixtures/ response; with bootstrap it adds `days` and each Lineup player's `next`.
     day_picks: {team_id: {Gameday id: picks}}, day_live: {Gameday id: live}; with histories they add `breakdown`."""
     teams = [
-        {"id": e["id"], "name": e["name"], "rank": e["summary_overall_rank"]}
+        {
+            "id": e["id"],
+            "name": e["name"],
+            "rank": e["summary_overall_rank"],
+            "hale_league_rank": next(
+                (league.get("entry_rank") or None for league in e.get("leagues", {}).get("classic", [])
+                 if league.get("id") == 2073),
+                None,
+            ),
+        }
         for e in raw_entries.values()
     ]
     schedule = build_schedule(bootstrap, fixtures) if fixtures is not None and bootstrap else None
