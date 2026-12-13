@@ -26,7 +26,7 @@ For changes that affect the site UI or how data is displayed, read the [iPhone t
 
 ### Pull requests
 
-When a change is ready, branch, commit, push and open a PR without asking. Do not merge.
+When a change is ready, branch and commit, then follow the [publishing preflight](docs/agents/pr-publishing.md) before pushing and opening a PR. Do not merge.
 
 For any visual changes, attach a screenshot to the PR description.
 
