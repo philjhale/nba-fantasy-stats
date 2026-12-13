@@ -13,7 +13,17 @@ class BuildPageData(unittest.TestCase):
 
     def test_team_has_name_and_overall_rank(self):
         data = build_page_data({"12113": self.entry}, "2026-12-08T07:00:00Z")
-        self.assertEqual(data["teams"], [{"id": 12113, "name": "Penicuik Panthers", "rank": 27247}])
+        self.assertEqual(data["teams"], [
+            {"id": 12113, "name": "Penicuik Panthers", "rank": 27247, "hale_league_rank": None}
+        ])
+
+    def test_uses_hale_league_entry_rank(self):
+        entry = dict(self.entry, leagues={"classic": [
+            {"id": 430, "entry_rank": 27247},
+            {"id": 2073, "entry_rank": 2},
+        ]})
+        data = build_page_data({"12113": entry}, "x")
+        self.assertEqual(data["teams"][0]["hale_league_rank"], 2)
 
     def test_records_last_updated(self):
         data = build_page_data({"12113": self.entry}, "2026-12-08T07:00:00Z")

@@ -441,7 +441,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     comparisonTable("compare-season", "Metric", [
       ["Total points", ...teams.map(t => t.total_points)],
       ["Points behind leader", ...teams.map(t => t.total_points == null ? null : leader - t.total_points)],
-      ["Overall rank", ...teams.map(t => t.rank)],
+      ["Hale League rank", ...teams.map(t => t.hale_league_rank)],
       ["Avg. points per Gameweek", ...teams.map(t => t.average_points)],
       ["Team value", ...teams.map(t => t.values?.at(-1)?.value)],
     ]);
