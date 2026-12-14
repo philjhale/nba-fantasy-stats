@@ -138,7 +138,7 @@
   <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Team Comparison</button>
 </div>
 <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
-  <div class="tiles"><div class="surface card metric">Overall rank<strong id="rank"></strong></div>
+  <div class="tiles"><div class="surface card metric">Hale League rank<strong id="hale-league-rank"></strong></div>
   <div class="surface card metric">Total points<strong id="total"></strong></div></div>
   <div class="tiles" id="records">
     <div class="surface card metric">Best Gameday<strong id="best"></strong><small id="best-name"></small></div>
@@ -211,7 +211,7 @@ fetch("data.json").then(r => r.json()).then(data => {
   const show = () => {
     const t = data.teams[picker.value];
     document.getElementById("name").textContent = t.name;
-    document.getElementById("rank").textContent = t.rank.toLocaleString("en-GB");
+    document.getElementById("hale-league-rank").textContent = t.hale_league_rank?.toLocaleString("en-GB") ?? "—";
     document.getElementById("total").textContent = t.total_points == null ? "" : t.total_points.toLocaleString("en-GB");
     showLineup(t);
     showFixtures(t, data.days || []);
