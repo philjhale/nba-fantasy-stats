@@ -71,13 +71,20 @@ def team_values(history, events):
 
 
 def build_lineup(picks, bootstrap, live, schedule=None):
-    """picks: /entry/{id}/event/{n}/picks/; live: /event/{n}/live/ for the last finished Gameday.
+    """Use the manager's selection from the latest published picks.
+    live: /event/{n}/live/ for the last finished Gameday, if any.
     schedule: build_schedule result; adds each player's opponents for the upcoming Gamedays."""
     players = {e["id"]: e for e in bootstrap["elements"]}
     nba = {t["id"]: t["short_name"] for t in bootstrap["teams"]}
-    last = {e["id"]: e["stats"]["total_points"] for e in live["elements"]}
+    last = {e["id"]: e["stats"]["total_points"] for e in live["elements"]} if live else {}
+    positions = {p["element"]: p["position"] for p in picks["picks"]}
+    # Published positions already reflect automatic substitutions. Undo the swaps for the Lineup.
+    for sub in reversed(picks.get("automatic_subs", [])):
+        incoming, outgoing = sub["element_in"], sub["element_out"]
+        if incoming in positions and outgoing in positions:
+            positions[incoming], positions[outgoing] = positions[outgoing], positions[incoming]
     out = {"starters": [], "bench": []}
-    for pick in sorted(picks["picks"], key=lambda p: p["position"]):
+    for pick in sorted(picks["picks"], key=lambda p: positions[p["element"]]):
         p = players[pick["element"]]
         price, avg = x10(p["now_cost"]), x10(p["points_per_game"])
         player = {
@@ -93,7 +100,7 @@ def build_lineup(picks, bootstrap, live, schedule=None):
         }
         if schedule:
             player["next"] = schedule["games"].get(player["nba_team"], [""] * len(schedule["days"]))
-        out["starters" if pick["position"] <= 5 else "bench"].append(player)
+        out["starters" if positions[pick["element"]] <= 5 else "bench"].append(player)
     return out
 
 
@@ -189,9 +196,10 @@ def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=N
         for e in raw_entries.values()
     ]
     schedule = build_schedule(bootstrap, fixtures) if fixtures is not None and bootstrap else None
-    if picks:
-        for t in teams:
-            t["lineup"] = build_lineup(picks[str(t["id"])], bootstrap, live, schedule)
+    for t in teams:
+        team_picks = (picks or {}).get(str(t["id"]))
+        if team_picks:
+            t["lineup"] = build_lineup(team_picks, bootstrap, live, schedule)
     for team, key in zip(teams, raw_entries if histories else []):
         weeks = gameweeks(histories[key], events)
         done = [w["points"] for w in weeks if not w["in_progress"]]
@@ -212,7 +220,7 @@ def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=N
 
 
 if __name__ == "__main__":
-    from src.fetch import TEAM_IDS
+    from src.fetch import TEAM_IDS, picks_gamedays
 
     raw_dir, out = Path(sys.argv[1]), Path(sys.argv[2])
     raw = {str(i): json.loads((raw_dir / f"entry-{i}.json").read_text()) for i in TEAM_IDS}
@@ -221,13 +229,14 @@ if __name__ == "__main__":
     boot = load("bootstrap-static.json")
     n = last_finished_gameday(boot)
     live = load(f"event-{n}-live.json") if n else None
-    picks = {str(i): load(f"picks-{i}-{n}.json") for i in TEAM_IDS} if n else None  # None at season start: no Lineup
     finished = sorted(e["id"] for e in boot["events"] if e["finished"])
     day_live = {n: load(f"event-{n}-live.json") for n in finished}
-    day_picks = {  # a Team created mid-season has no picks for earlier Gamedays
-        str(i): {n: load(f"picks-{i}-{n}.json") for n in finished if (raw_dir / f"picks-{i}-{n}.json").exists()}
+    pick_days = picks_gamedays(boot["events"])
+    day_picks = {
+        str(i): {n: load(f"picks-{i}-{n}.json") for n in pick_days if (raw_dir / f"picks-{i}-{n}.json").exists()}
         for i in TEAM_IDS
     }
+    picks = {key: by_day[max(by_day)] for key, by_day in day_picks.items() if by_day}
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     histories = {str(i): load(f"history-{i}.json") for i in TEAM_IDS}
     fixtures = load("fixtures.json")
