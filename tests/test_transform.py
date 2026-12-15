@@ -259,10 +259,18 @@ class Schedule(unittest.TestCase):
         self.assertEqual(players["N.Jokic"]["next"], ["", ""])
 
     def test_only_next_seven_gamedays(self):
-        self.bootstrap["events"] += [{"id": i, "name": f"Gameweek 2 - Day {i}", "finished": False} for i in range(4, 12)]
-        data, players = self.build([])
-        self.assertEqual(len(data["days"]), 7)
-        self.assertEqual(len(players["N.Jokic"]["next"]), 7)
+        self.bootstrap["events"][0]["is_current"] = True
+        self.bootstrap["events"] += [
+            {"id": day + 3, "name": f"Gameweek 2 - Day {day}", "finished": False}
+            for day in range(1, 9)
+        ]
+        self.bootstrap["events"].reverse()
+        data, players = self.build([self.fixture(8, "DEN", "GSW"), self.fixture(9, "DEN", "GSW")])
+        self.assertEqual(data["current_gameday"], "Gameweek 1 - Day 1")
+        self.assertEqual(data["gameday_labels"], [
+            "GW1 day 2", "GW1 day 3", "GW2 day 1", "GW2 day 2", "GW2 day 3", "GW2 day 4", "GW2 day 5",
+        ])
+        self.assertEqual(players["N.Jokic"]["next"], ["", "", "", "", "", "", "GSW"])
 
     def test_no_fixtures_means_no_schedule(self):
         data = build_page_data({"12113": self.entry}, "x", bootstrap=self.bootstrap, live=self.live, picks=self.picks)

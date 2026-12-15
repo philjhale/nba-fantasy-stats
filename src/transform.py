@@ -42,6 +42,7 @@ def build_schedule(bootstrap, fixtures):
     )
     return {
         "days": [day(e) for e in upcoming],
+        "gameday_labels": [gameday_label(e["name"]) for e in upcoming],
         "games": {team: [opponent.get((team, e["id"]), "") for e in upcoming] for team in nba.values()},
     }
 
@@ -206,8 +207,13 @@ def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=N
         for t, key in zip(teams, raw_entries):
             t["trades"] = build_trades(transfers[key], bootstrap)
     data = {"updated": updated, "teams": teams}
+    current_events = bootstrap.get("events", []) if bootstrap else (events or [])
+    current = next((e.get("name") for e in current_events if e.get("is_current")), None)
+    if current:
+        data["current_gameday"] = current
     if schedule:
         data["days"] = schedule["days"]
+        data["gameday_labels"] = schedule["gameday_labels"]
     return data
 
 

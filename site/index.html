@@ -32,7 +32,7 @@
   h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; }
   select { width: 100%; min-height: 44px; padding: 8px var(--pad); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; }
   .masthead select { flex: 0 1 16rem; min-width: 0; }
-  :where(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :where(button, select, .scroll):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   small, .note, .legend { color: var(--muted); }
   [hidden] { display: none !important; }
 
@@ -76,6 +76,7 @@
   .scores .tot { font-weight: 700; border-left: 1px solid var(--line); }
   .scores .mv { display: block; font-size: .7rem; font-weight: 700; }
   .fixtures :is(th, td):not(:first-child) { text-align: center; }
+  .fixtures thead small { display: block; font-weight: 400; }
   .fixtures tbody th[scope="row"] { font-weight: 400; }
   .fixtures .projected, .projected-key { background: var(--positive-soft); color: var(--positive); font-weight: 700; }
   .fixtures td.reserve { background: var(--subtle); color: var(--muted); }
@@ -138,6 +139,7 @@
   <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Team Comparison</button>
 </div>
 <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+  <div class="surface card metric" id="current-gameday-card" hidden>Current Gameday<strong id="current-gameday"></strong></div>
   <div class="tiles"><div class="surface card metric">Hale League rank<strong id="hale-league-rank"></strong></div>
   <div class="surface card metric">Total points<strong id="total"></strong></div></div>
   <div class="tiles" id="records">
@@ -180,10 +182,14 @@
 </section>
 <section role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden>
   <div class="notes">
+    <h2 class="section-title" id="fixtures-title">Next 7 Gamedays</h2>
     <p class="note"><span class="projected-key">✓</span> Marks a fixture projected to count toward your fantasy score. Scheduled starters count first, then scheduled bench players fill open spots in bench order.</p>
     <p class="note">A dash means no fixture. Projections use the latest available Lineup and NBA schedule. @ is an away game. Dates are US Eastern.</p>
   </div>
-  <div class="surface scroll"><table class="table fixtures" id="fixtures"></table></div>
+  <p class="note" id="fixtures-unavailable" hidden>Upcoming fixtures are unavailable.</p>
+  <div class="surface scroll" role="region" aria-labelledby="fixtures-title" tabindex="0">
+    <table class="table fixtures" id="fixtures" aria-labelledby="fixtures-title"></table>
+  </div>
 </section>
 <section role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" hidden>
   <div class="surface card">
@@ -206,6 +212,10 @@
   const whole = v => Number.isInteger(v) ? String(v) : v.toFixed(1); // points are whole today; keep a decimal if one ever appears
 // Use the prefetched data.json snapshot.
 fetch("data.json").then(r => r.json()).then(data => {
+  if (data.current_gameday) {
+    document.getElementById("current-gameday").textContent = data.current_gameday;
+    document.getElementById("current-gameday-card").hidden = false;
+  }
   const picker = document.getElementById("picker");
   data.teams.forEach((t, i) => picker.add(new Option(t.name, i)));
   const show = () => {
@@ -214,7 +224,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("hale-league-rank").textContent = t.hale_league_rank?.toLocaleString("en-GB") ?? "—";
     document.getElementById("total").textContent = t.total_points == null ? "" : t.total_points.toLocaleString("en-GB");
     showLineup(t);
-    showFixtures(t, data.days || []);
+    showFixtures(t, data.days || [], data.gameday_labels || []);
     showRecords(t);
     showValue(t.values || []);
     showScores(t.breakdown || []);
@@ -341,10 +351,12 @@ fetch("data.json").then(r => r.json()).then(data => {
     line("Day score", d => whole(d.points)).lastChild.textContent = whole(w.points);
   };
   gwPicker.onchange = renderWeek;
-  const showFixtures = (t, days) => {
+  const showFixtures = (t, days, labels) => {
     const tbl = document.getElementById("fixtures");
     tbl.innerHTML = "";
-    if (!t.lineup || !days.length) return;
+    const available = Boolean(t.lineup && days.length);
+    document.getElementById("fixtures-unavailable").hidden = available;
+    if (!available) return;
     const { starters, bench } = t.lineup;
     const players = [...starters, ...bench];
     const scheduled = days.map((_, i) => players.filter(p => p.next?.[i]).length);
@@ -355,7 +367,17 @@ fetch("data.json").then(r => r.json()).then(data => {
     });
     const cell = (tr, text, tag = "td", cls = "") => { const c = document.createElement(tag); c.textContent = text; c.className = cls; tr.append(c); return c; };
     const head = tbl.createTHead().insertRow();
-    ["Player", ...days, "Games"].forEach(h => { cell(head, h, "th").scope = "col"; });
+    cell(head, "Player", "th").scope = "col";
+    days.forEach((date, i) => {
+      const th = cell(head, date, "th");
+      th.scope = "col";
+      if (labels[i] && labels[i] !== date) {
+        const label = document.createElement("small");
+        label.textContent = labels[i];
+        th.append(label);
+      }
+    });
+    cell(head, "Games", "th").scope = "col";
     [["Starters", starters], ["Bench", bench]].forEach(([label, players]) => {
       const body = tbl.createTBody();
       const group = body.insertRow();
