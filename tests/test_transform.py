@@ -60,6 +60,24 @@ class Lineup(unittest.TestCase):
     def test_marks_only_the_captain(self):
         self.assertEqual([n for n, p in self.by_name.items() if p["captain"]], ["N.Jokic"])
 
+    def test_restores_manager_picks_after_automatic_substitutions(self):
+        load = lambda n: json.loads((FIX / n).read_text())
+        picks = load("picks-lineup.json")
+        by_id = {p["element"]: p for p in picks["picks"]}
+        picks["automatic_subs"] = []
+        for starter, bench in [("T.Young", "C.Spencer"), ("N.Jokic", "M.Bamba")]:
+            outgoing, incoming = by_id[self.by_name_id(starter)], by_id[self.by_name_id(bench)]
+            outgoing["position"], incoming["position"] = incoming["position"], outgoing["position"]
+            outgoing["multiplier"], incoming["multiplier"] = 0, 1
+            picks["automatic_subs"].append({"element_in": incoming["element"], "element_out": outgoing["element"]})
+        original = json.dumps(picks)
+
+        data = build_page_data({"12113": load("entry-12113.json")}, "x", bootstrap=load("bootstrap-lineup.json"),
+                               live=load("live-lineup.json"), picks={"12113": picks})
+
+        self.assertEqual(data["teams"][0]["lineup"], self.lineup)
+        self.assertEqual(json.dumps(picks), original)  # Scores still needs the final positions and multipliers.
+
     def test_shows_nba_team(self):
         self.assertEqual(self.by_name["N.Jokic"]["nba_team"], "DEN")
 
