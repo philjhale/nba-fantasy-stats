@@ -21,14 +21,24 @@ UPCOMING_GAMEDAYS = 7
 
 def gameday_label(name):
     """'Gameweek 2 - Day 3' -> 'GW2 day 3'."""
-    week, day = name.replace("Gameweek ", "").split(" - Day ")
-    return f"GW{week} day {day}"
+    week, separator, day = name.removeprefix("Gameweek ").partition(" - Day ")
+    return f"GW{week} day {day}" if separator else name
 
 
-def build_schedule(bootstrap, fixtures):
-    """Next UPCOMING_GAMEDAYS unfinished Gamedays and each NBA team's opponent per Gameday.
+def build_schedule(bootstrap, fixtures, updated):
+    """Next UPCOMING_GAMEDAYS before their deadlines, with each NBA team's opponents.
     fixtures: /fixtures/. Home games show the opponent, away games '@opponent', no game ''."""
-    upcoming = sorted((e for e in bootstrap["events"] if not e["finished"]), key=lambda e: e["id"])[:UPCOMING_GAMEDAYS]
+    snapshot_time = datetime.fromisoformat(updated)
+    upcoming = []
+    for event in sorted(bootstrap.get("events", []), key=lambda e: e["id"]):
+        if event.get("finished"):
+            continue
+        deadline = event.get("deadline_time")
+        if deadline and datetime.fromisoformat(deadline) <= snapshot_time:
+            continue
+        upcoming.append(event)
+        if len(upcoming) == UPCOMING_GAMEDAYS:
+            break
     nba = {t["id"]: t["short_name"] for t in bootstrap["teams"]}
     opponent = {}  # (NBA team, Gameday id) -> opponent
     for f in fixtures:
@@ -36,13 +46,15 @@ def build_schedule(bootstrap, fixtures):
         if home and away and f.get("event"):
             opponent[home, f["event"]], opponent[away, f["event"]] = away, "@" + home
     new_york = ZoneInfo("America/New_York")
-    day = lambda e: (
-        datetime.fromisoformat(e["deadline_time"].replace("Z", "+00:00")).astimezone(new_york).strftime("%a %-d %b")
-        if e.get("deadline_time") else gameday_label(e["name"])
-    )
+    labels = [gameday_label(e.get("name") or "") for e in upcoming]
+    dates = [
+        datetime.fromisoformat(deadline).astimezone(new_york).strftime("%a %-d %b")
+        if (deadline := event.get("deadline_time")) else label
+        for event, label in zip(upcoming, labels)
+    ]
     return {
-        "days": [day(e) for e in upcoming],
-        "gameday_labels": [gameday_label(e["name"]) for e in upcoming],
+        "days": dates,
+        "gameday_labels": labels,
         "games": {team: [opponent.get((team, e["id"]), "") for e in upcoming] for team in nba.values()},
     }
 
@@ -189,7 +201,7 @@ def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=N
         }
         for e in raw_entries.values()
     ]
-    schedule = build_schedule(bootstrap, fixtures) if fixtures is not None and bootstrap else None
+    schedule = build_schedule(bootstrap, fixtures, updated) if fixtures is not None and bootstrap else None
     if picks:
         for t in teams:
             t["lineup"] = build_lineup(picks[str(t["id"])], bootstrap, live, schedule)
@@ -208,9 +220,10 @@ def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=N
             t["trades"] = build_trades(transfers[key], bootstrap)
     data = {"updated": updated, "teams": teams}
     current_events = bootstrap.get("events", []) if bootstrap else (events or [])
-    current = next((e.get("name") for e in current_events if e.get("is_current")), None)
-    if current:
-        data["current_gameday"] = current
+    current = max((e for e in current_events if e.get("is_current")),
+                  key=lambda e: e.get("id", 0), default={})
+    if current.get("name"):
+        data["current_gameday"] = current["name"]
     if schedule:
         data["days"] = schedule["days"]
         data["gameday_labels"] = schedule["gameday_labels"]

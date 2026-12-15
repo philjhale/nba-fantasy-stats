@@ -237,7 +237,7 @@ class Schedule(unittest.TestCase):
         ]
 
     def build(self, fixtures):
-        data = build_page_data({"12113": self.entry}, "x", bootstrap=self.bootstrap, live=self.live,
+        data = build_page_data({"12113": self.entry}, "2026-12-08T12:00:00Z", bootstrap=self.bootstrap, live=self.live,
                                picks=self.picks, fixtures=fixtures)
         return data, {p["name"]: p for p in data["teams"][0]["lineup"]["starters"]}
 
@@ -259,7 +259,7 @@ class Schedule(unittest.TestCase):
         self.assertEqual(players["N.Jokic"]["next"], ["", ""])
 
     def test_only_next_seven_gamedays(self):
-        self.bootstrap["events"][0]["is_current"] = True
+        self.bootstrap["events"][0].update(is_current=True, finished=False)
         self.bootstrap["events"] += [
             {"id": day + 3, "name": f"Gameweek 2 - Day {day}", "finished": False}
             for day in range(1, 9)
