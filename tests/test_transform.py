@@ -232,8 +232,8 @@ class Schedule(unittest.TestCase):
         self.short = {t["short_name"]: t["id"] for t in self.bootstrap["teams"]}
         self.bootstrap["events"] = [
             {"id": 1, "name": "Gameweek 1 - Day 1", "finished": True, "deadline_time": "2026-12-07T00:00:00Z"},
-            {"id": 2, "name": "Gameweek 1 - Day 2", "finished": False, "deadline_time": "2026-12-09T00:30:00Z"},
-            {"id": 3, "name": "Gameweek 1 - Day 3", "finished": False},
+            {"id": 2, "name": "Gameweek 9 - Day 2", "finished": False, "deadline_time": "2026-12-09T00:30:00Z"},
+            {"id": 3, "name": "Gameweek 9 - Day 3", "finished": False},
         ]
 
     def build(self, fixtures):
@@ -244,9 +244,9 @@ class Schedule(unittest.TestCase):
     def fixture(self, event, home, away):
         return {"event": event, "team_h": self.short[home], "team_a": self.short[away]}
 
-    def test_days_are_unfinished_gamedays_in_new_york_time(self):
+    def test_days_show_the_eastern_date_and_gameday_label(self):
         data, _ = self.build([])
-        self.assertEqual(data["days"], ["Tue 8 Dec", "GW1 day 3"])  # 00:30Z is still the 8th in New York
+        self.assertEqual(data["days"], ["Tue 8 Dec\nGD 9.2", "GD 9.3"])  # 00:30Z is still the 8th in New York
 
     def test_home_shows_opponent_away_shows_at_opponent_and_no_game_is_blank(self):
         _, players = self.build([self.fixture(2, "DEN", "GSW")])
