@@ -19,10 +19,12 @@ def last_finished_gameday(bootstrap):
 UPCOMING_GAMEDAYS = 7
 
 
-def gameday_label(name):
-    """'Gameweek 2 - Day 3' -> 'GW2 day 3'."""
-    week, day = name.replace("Gameweek ", "").split(" - Day ")
-    return f"GW{week} day {day}"
+def gameday_label(name, *, compact=False):
+    """'Gameweek 2 - Day 3' -> 'GW2 day 3' or 'GD 2.3'."""
+    week, _, day = name.removeprefix("Gameweek ").partition(" - Day ")
+    if not (week.isdecimal() and day.isdecimal()):
+        return "" if compact else name
+    return f"GD {week}.{day}" if compact else f"GW{week} day {day}"
 
 
 def build_schedule(bootstrap, fixtures):
@@ -36,12 +38,19 @@ def build_schedule(bootstrap, fixtures):
         if home and away and f.get("event"):
             opponent[home, f["event"]], opponent[away, f["event"]] = away, "@" + home
     new_york = ZoneInfo("America/New_York")
-    day = lambda e: (
-        datetime.fromisoformat(e["deadline_time"].replace("Z", "+00:00")).astimezone(new_york).strftime("%a %-d %b")
-        if e.get("deadline_time") else gameday_label(e["name"])
-    )
+
+    def day_heading(event):
+        name = event.get("name") or ""
+        label = gameday_label(name, compact=True)
+        deadline = event.get("deadline_time")
+        if not deadline:
+            return label or name
+        date = datetime.fromisoformat(deadline.replace("Z", "+00:00")).astimezone(new_york)
+        date_label = date.strftime("%a %-d %b")
+        return f"{date_label}\n{label}" if label else date_label
+
     return {
-        "days": [day(e) for e in upcoming],
+        "days": [day_heading(e) for e in upcoming],
         "games": {team: [opponent.get((team, e["id"]), "") for e in upcoming] for team in nba.values()},
     }
 
