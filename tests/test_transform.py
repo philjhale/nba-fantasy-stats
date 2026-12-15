@@ -245,8 +245,9 @@ class Schedule(unittest.TestCase):
         return {"event": event, "team_h": self.short[home], "team_a": self.short[away]}
 
     def test_days_show_the_eastern_date_and_gameday_label(self):
+        self.bootstrap["events"].append({"id": 4, "finished": False, "deadline_time": "2026-12-11T00:30:00Z"})
         data, _ = self.build([])
-        self.assertEqual(data["days"], ["Tue 8 Dec\nGD 9.2", "GD 9.3"])  # 00:30Z is still the 8th in New York
+        self.assertEqual(data["days"], ["Tue 8 Dec\nGD 9.2", "GD 9.3", "Thu 10 Dec"])
 
     def test_home_shows_opponent_away_shows_at_opponent_and_no_game_is_blank(self):
         _, players = self.build([self.fixture(2, "DEN", "GSW")])

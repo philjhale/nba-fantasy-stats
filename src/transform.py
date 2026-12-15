@@ -21,7 +21,9 @@ UPCOMING_GAMEDAYS = 7
 
 def gameday_label(name, *, compact=False):
     """'Gameweek 2 - Day 3' -> 'GW2 day 3' or 'GD 2.3'."""
-    week, day = name.replace("Gameweek ", "").split(" - Day ")
+    week, _, day = name.removeprefix("Gameweek ").partition(" - Day ")
+    if not (week.isdecimal() and day.isdecimal()):
+        return "" if compact else name
     return f"GD {week}.{day}" if compact else f"GW{week} day {day}"
 
 
@@ -38,12 +40,14 @@ def build_schedule(bootstrap, fixtures):
     new_york = ZoneInfo("America/New_York")
 
     def day_heading(event):
-        label = gameday_label(event["name"], compact=True)
+        name = event.get("name") or ""
+        label = gameday_label(name, compact=True)
         deadline = event.get("deadline_time")
         if not deadline:
-            return label
+            return label or name
         date = datetime.fromisoformat(deadline.replace("Z", "+00:00")).astimezone(new_york)
-        return f"{date:%a %-d %b}\n{label}"
+        date_label = date.strftime("%a %-d %b")
+        return f"{date_label}\n{label}" if label else date_label
 
     return {
         "days": [day_heading(e) for e in upcoming],
