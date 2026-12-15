@@ -26,6 +26,8 @@ For changes that affect the site UI or how data is displayed, read the [iPhone t
 
 ### Pull requests
 
+Before editing for a PR, check the push destination with `git remote get-url --push origin`. Read that repository through the GitHub connection you plan to use. For the CLI, run `gh repo view OWNER/REPO --json nameWithOwner,viewerPermission`. If the shell connection fails, check the same repository through the GitHub connector. Surface any destination, access, or upload approval blocker when it appears and continue local work while it is resolved.
+
 When a change is ready, branch, commit, push and open a PR without asking. Do not merge.
 
 Visual changes require a [screenshot verified in the GitHub PR description](docs/agents/pr-screenshots.md).
