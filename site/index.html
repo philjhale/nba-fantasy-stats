@@ -139,6 +139,7 @@
   <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Team Comparison</button>
 </div>
 <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+  <div class="surface card metric">Current Gameday<strong id="current-gameday">—</strong></div>
   <div class="tiles"><div class="surface card metric">Hale League rank<strong id="hale-league-rank"></strong></div>
   <div class="surface card metric">Total points<strong id="total"></strong></div></div>
   <div class="tiles" id="records">
@@ -207,6 +208,7 @@
   const whole = v => Number.isInteger(v) ? String(v) : v.toFixed(1); // points are whole today; keep a decimal if one ever appears
 // Use the prefetched data.json snapshot.
 fetch("data.json").then(r => r.json()).then(data => {
+  document.getElementById("current-gameday").textContent = data.current_gameday ?? "—";
   const picker = document.getElementById("picker");
   data.teams.forEach((t, i) => picker.add(new Option(t.name, i)));
   const show = () => {

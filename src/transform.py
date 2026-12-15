@@ -223,6 +223,12 @@ def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=N
         for t, key in zip(teams, raw_entries):
             t["trades"] = build_trades(transfers[key], bootstrap)
     data = {"updated": updated, "teams": teams}
+    current = max(
+        (event for event in (bootstrap or {}).get("events", []) if event.get("is_current")),
+        key=lambda event: event.get("id", 0),
+        default={},
+    )
+    data["current_gameday"] = current.get("name")
     if schedule:
         data["days"] = schedule["days"]
     return data
