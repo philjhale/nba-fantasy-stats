@@ -148,16 +148,16 @@ def build_breakdown(history, events, day_picks, day_live, bootstrap):
         event = by_id.get(g["event"])
         if not event or not event["finished"] or g["event"] not in day_picks or g["event"] not in day_live:
             continue
-        live = {e["id"]: e["stats"]["total_points"] for e in day_live[g["event"]]["elements"]}
+        live = {e["id"]: e.get("stats", {}).get("total_points") or 0 for e in day_live[g["event"]].get("elements", [])}
         players = []
-        for pick in sorted(day_picks[g["event"]]["picks"], key=lambda p: p["position"]):
-            scored, counted = pick_points(live.get(pick["element"], 0), pick["multiplier"])
+        for pick in sorted(day_picks[g["event"]].get("picks", []), key=lambda p: p.get("position") or 0):
+            scored, counted = pick_points(live.get(pick["element"], 0), pick.get("multiplier") or 0)
             players.append({
                 "name": names.get(pick["element"], f"Player {pick['element']}"),
                 "points": scored,
                 "counted": counted,
-                "starter": pick["position"] <= 5,
-                "captain": pick["is_captain"],
+                "starter": (pick.get("position") or 6) <= 5,
+                "captain": pick.get("is_captain", False),
             })
         week, day = event["name"].replace("Gameweek ", "").split(" - Day ")
         weeks.setdefault(int(week), []).append({
@@ -175,17 +175,19 @@ def build_breakdown(history, events, day_picks, day_live, bootstrap):
 def games_played(element):
     """Count actual NBA appearances. Older responses may have only Gameday-level stats."""
     fixtures = {
-        fixture["fixture"] for fixture in element.get("explain", [])
-        if fixture.get("fixture") is not None
+        fixture_id for fixture in element.get("explain", [])
+        if (fixture_id := fixture.get("fixture")) is not None
         and any(s.get("identifier") == "minutes" and (s.get("value") or 0) > 0 for s in fixture.get("stats", []))
     }
     if fixtures:
         return len(fixtures)
     stats = element.get("stats", {})
-    if stats.get("played") is not None:
-        return int(stats["played"])
-    if stats.get("minutes") is not None:
-        return int(stats["minutes"] > 0)
+    played = stats.get("played")
+    if played is not None:
+        return int(played)
+    minutes = stats.get("minutes")
+    if minutes is not None:
+        return int(minutes > 0)
     return None
 
 

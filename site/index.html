@@ -18,6 +18,7 @@
     --positive: #155c36;
     --positive-soft: #dff3e5;
     --negative: #a12824;
+    --negative-soft: #fff4f2;
     --chart-green: #137367;
     --chart-orange: #a64820;
     --radius: 8px;
@@ -84,7 +85,7 @@
   .performance .player-name > * { background: var(--subtle); }
   .performance .current-player th { color: var(--accent); }
   .performance .games { background: var(--subtle); font-weight: 700; }
-  .performance .games.zero { background: #fff4f2; color: var(--negative); }
+  .performance .games.zero { background: var(--negative-soft); color: var(--negative); }
   .performance .bench-text { margin-inline-start: .35em; }
   .performance .missing { color: var(--muted); font-size: .75rem; }
   .fixtures :is(th, td):not(:first-child) { text-align: center; }
