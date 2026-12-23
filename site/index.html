@@ -399,7 +399,8 @@ fetch("data.json").then(r => r.json()).then(data => {
 
     const metrics = [["Games played", "games"], ["Points scored", "scored"], ["Points counted", "counted"]];
     for (const [label, current] of [["Current roster", true], ["Former players", false]]) {
-      const players = performance.players.filter(p => p.current === current).sort((a, b) => a.name.localeCompare(b.name));
+      const players = performance.players.filter(p => p.current === current);
+      if (!current) players.sort((a, b) => a.name.localeCompare(b.name));
       if (!players.length) continue;
       const group = table.createTBody().insertRow();
       group.className = "group";

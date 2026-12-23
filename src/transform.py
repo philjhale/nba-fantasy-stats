@@ -87,6 +87,16 @@ def team_values(history, events):
     return [{"gameweek": n, "value": v} for n, v in sorted(by_week.items())]
 
 
+def manager_lineup_positions(picks):
+    """Restore the manager's lineup positions before automatic substitutions."""
+    positions = {p["element"]: p["position"] for p in picks.get("picks", [])}
+    for sub in reversed(picks.get("automatic_subs", [])):
+        incoming, outgoing = sub["element_in"], sub["element_out"]
+        if incoming in positions and outgoing in positions:
+            positions[incoming], positions[outgoing] = positions[outgoing], positions[incoming]
+    return positions
+
+
 def build_lineup(picks, bootstrap, live, schedule=None):
     """Use the manager's selection from the latest published picks.
     live: /event/{n}/live/ for the last finished Gameday, if any.
@@ -94,12 +104,7 @@ def build_lineup(picks, bootstrap, live, schedule=None):
     players = {e["id"]: e for e in bootstrap["elements"]}
     nba = {t["id"]: t["short_name"] for t in bootstrap["teams"]}
     last = {e["id"]: e["stats"]["total_points"] for e in live["elements"]} if live else {}
-    positions = {p["element"]: p["position"] for p in picks["picks"]}
-    # Published positions already reflect automatic substitutions. Undo the swaps for the Lineup.
-    for sub in reversed(picks.get("automatic_subs", [])):
-        incoming, outgoing = sub["element_in"], sub["element_out"]
-        if incoming in positions and outgoing in positions:
-            positions[incoming], positions[outgoing] = positions[outgoing], positions[incoming]
+    positions = manager_lineup_positions(picks)
     out = {"starters": [], "bench": []}
     for pick in sorted(picks["picks"], key=lambda p: positions[p["element"]]):
         p = players[pick["element"]]
@@ -205,7 +210,7 @@ def games_played(element):
 def build_player_performance(entry, history, events, day_picks, day_live, bootstrap, lineup_picks, transfers):
     """Summarize the games and points earned while each player was rostered."""
     names = {p["id"]: p["web_name"] for p in bootstrap.get("elements", [])}
-    current = {p["element"] for p in lineup_picks.get("picks", [])}
+    positions = manager_lineup_positions(lineup_picks)
     history_days = [d["event"] for d in history.get("current", [])]
     first_day = entry.get("started_event") or min(history_days or day_picks or [0])
     through_day = max([entry.get("current_event") or 0, *history_days,
@@ -226,7 +231,7 @@ def build_player_performance(entry, history, events, day_picks, day_live, bootst
             calendar.setdefault(numbers[0], []).append(event)
 
     weeks = []
-    player_weeks = {player: {} for player in sorted(current)}
+    player_weeks = {player: {} for player in sorted(positions, key=positions.__getitem__)}
     empty_totals = {"games": 0, "scored": 0, "counted": 0, "bench": None}
     for week, days in calendar.items():
         if days[0]["id"] > through_day or days[-1]["id"] < first_day:
@@ -276,7 +281,7 @@ def build_player_performance(entry, history, events, day_picks, day_live, bootst
     return {
         "weeks": weeks,
         "players": [
-            {"name": names.get(player, f"Player {player}"), "current": player in current, "weeks": totals}
+            {"name": names.get(player, f"Player {player}"), "current": player in positions, "weeks": totals}
             for player, totals in player_weeks.items()
         ],
     }

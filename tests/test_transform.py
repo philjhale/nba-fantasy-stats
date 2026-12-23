@@ -361,7 +361,8 @@ class PlayerPerformance(unittest.TestCase):
             2: {"picks": [pick(1, 6, 0), pick(2)],
                 "automatic_subs": [{"element_in": 2, "element_out": 1}]},
             3: {"picks": [pick(1), pick(2, 6, 0), pick(4)]},
-            4: {"picks": [pick(1), pick(2, 6, 0), pick(4), pick(6)]},
+            4: {"picks": [pick(1, 7, 0), pick(2, 2), pick(4, 6, 0), pick(6, 1)],
+                "automatic_subs": [{"element_in": 6, "element_out": 4}]},
         }
         if missing_picks:
             del picks[2]
@@ -394,6 +395,10 @@ class PlayerPerformance(unittest.TestCase):
         weeks = self.build(missing_picks=True)["weeks"]
         self.assertTrue(weeks[0]["missing_picks"])
         self.assertFalse(weeks[1]["missing_picks"])
+
+    def test_current_players_follow_manager_lineup_before_former_players(self):
+        players = self.build()["players"]
+        self.assertEqual([p["name"] for p in players], ["D", "B", "Player 6", "A", "C"])
 
     def test_includes_a_player_traded_in_and_out_between_lineups(self):
         transfers = [

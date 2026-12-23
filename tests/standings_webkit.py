@@ -18,6 +18,10 @@ def check_player_performance(page, width):
     expect(performance.get_by_role("columnheader", name="GW1", exact=True)).to_have_count(1)
     expect(performance.get_by_role("rowheader", name="Current roster")).to_be_visible()
     expect(performance.get_by_role("rowheader", name="Former players")).to_be_visible()
+    expect(performance.locator(".group th, .player-name th")).to_have_text([
+        "Current roster", "Zulu Starter", "Mango Bench", "Apple Bench",
+        "Former players", "Alpha Former", "Former Player",
+    ])
     expect(performance.get_by_role("rowheader", name="Bench points")).to_have_count(0)
     expect(performance.get_by_text("Off roster", exact=True).first).to_be_visible()
     expect(performance.get_by_text("Unavailable", exact=True).first).to_be_visible()
@@ -51,12 +55,15 @@ def check_standings():
         performance={
             "weeks": weeks,
             "players": [
-                {"name": "Current Player", "current": True, "weeks": {
+                {"name": "Zulu Starter", "current": True, "weeks": {
                     25: {"games": 2, "scored": 28, "counted": 21, "bench": 7},
                     24: {"games": 0, "scored": 0, "counted": 0, "bench": None},
                     23: None,
                 }},
+                {"name": "Mango Bench", "current": True, "weeks": {}},
+                {"name": "Apple Bench", "current": True, "weeks": {}},
                 {"name": "Former Player", "current": False, "weeks": {}},
+                {"name": "Alpha Former", "current": False, "weeks": {}},
             ],
         },
     )
