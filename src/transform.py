@@ -19,11 +19,19 @@ def last_finished_gameday(bootstrap):
 UPCOMING_GAMEDAYS = 7
 
 
+def gameday_numbers(name):
+    week, _, day = name.removeprefix("Gameweek ").partition(" - Day ")
+    if week.isdecimal() and day.isdecimal():
+        return int(week), int(day)
+    return None
+
+
 def gameday_label(name, *, compact=False):
     """'Gameweek 2 - Day 3' -> 'GW2 day 3' or 'GD 2.3'."""
-    week, _, day = name.removeprefix("Gameweek ").partition(" - Day ")
-    if not (week.isdecimal() and day.isdecimal()):
+    numbers = gameday_numbers(name)
+    if numbers is None:
         return "" if compact else name
+    week, day = numbers
     return f"GD {week}.{day}" if compact else f"GW{week} day {day}"
 
 
@@ -79,6 +87,16 @@ def team_values(history, events):
     return [{"gameweek": n, "value": v} for n, v in sorted(by_week.items())]
 
 
+def manager_lineup_positions(picks):
+    """Restore the manager's lineup positions before automatic substitutions."""
+    positions = {p["element"]: p["position"] for p in picks.get("picks", [])}
+    for sub in reversed(picks.get("automatic_subs", [])):
+        incoming, outgoing = sub["element_in"], sub["element_out"]
+        if incoming in positions and outgoing in positions:
+            positions[incoming], positions[outgoing] = positions[outgoing], positions[incoming]
+    return positions
+
+
 def build_lineup(picks, bootstrap, live, schedule=None):
     """Use the manager's selection from the latest published picks.
     live: /event/{n}/live/ for the last finished Gameday, if any.
@@ -86,12 +104,7 @@ def build_lineup(picks, bootstrap, live, schedule=None):
     players = {e["id"]: e for e in bootstrap["elements"]}
     nba = {t["id"]: t["short_name"] for t in bootstrap["teams"]}
     last = {e["id"]: e["stats"]["total_points"] for e in live["elements"]} if live else {}
-    positions = {p["element"]: p["position"] for p in picks["picks"]}
-    # Published positions already reflect automatic substitutions. Undo the swaps for the Lineup.
-    for sub in reversed(picks.get("automatic_subs", [])):
-        incoming, outgoing = sub["element_in"], sub["element_out"]
-        if incoming in positions and outgoing in positions:
-            positions[incoming], positions[outgoing] = positions[outgoing], positions[incoming]
+    positions = manager_lineup_positions(picks)
     out = {"starters": [], "bench": []}
     for pick in sorted(picks["picks"], key=lambda p: positions[p["element"]]):
         p = players[pick["element"]]
@@ -131,6 +144,15 @@ def gameweeks(history, events):
     ]
 
 
+def pick_points(points, multiplier):
+    """A player's raw fantasy points and their contribution to the Team."""
+    scored = x10(points) if points is not None else None
+    if multiplier == 0:
+        return scored, 0
+    counted = x10(points * multiplier) if points is not None and multiplier is not None else None
+    return scored, counted
+
+
 def build_breakdown(history, events, day_picks, day_live, bootstrap):
     """Per Gameweek, per finished Gameday: the Team's score and its players' points.
     history: /entry/{id}/history/; day_picks: {Gameday id: /entry/{id}/event/{n}/picks/};
@@ -143,20 +165,23 @@ def build_breakdown(history, events, day_picks, day_live, bootstrap):
         event = by_id.get(g["event"])
         if not event or not event["finished"] or g["event"] not in day_picks or g["event"] not in day_live:
             continue
-        live = {e["id"]: e["stats"]["total_points"] for e in day_live[g["event"]]["elements"]}
+        numbers = gameday_numbers(event.get("name") or "")
+        if numbers is None:
+            continue
+        live = {e["id"]: e.get("stats", {}).get("total_points") or 0 for e in day_live[g["event"]].get("elements", [])}
         players = []
-        for pick in sorted(day_picks[g["event"]]["picks"], key=lambda p: p["position"]):
-            pts = live.get(pick["element"], 0)
+        for pick in sorted(day_picks[g["event"]].get("picks", []), key=lambda p: p.get("position") or 0):
+            scored, counted = pick_points(live.get(pick["element"], 0), pick.get("multiplier") or 0)
             players.append({
                 "name": names.get(pick["element"], f"Player {pick['element']}"),
-                "points": x10(pts),
-                "counted": x10(pts * pick["multiplier"]),
-                "starter": pick["position"] <= 5,
-                "captain": pick["is_captain"],
+                "points": scored,
+                "counted": counted,
+                "starter": (pick.get("position") or 6) <= 5,
+                "captain": pick.get("is_captain", False),
             })
-        week, day = event["name"].replace("Gameweek ", "").split(" - Day ")
-        weeks.setdefault(int(week), []).append({
-            "day": int(day),
+        week, day = numbers
+        weeks.setdefault(week, []).append({
+            "day": day,
             "points": x10(g["points"] - g["event_transfers_cost"]),  # net of Trade cost
             "trade_cost": x10(g["event_transfers_cost"]),
             "players": players,
@@ -165,6 +190,123 @@ def build_breakdown(history, events, day_picks, day_live, bootstrap):
         {"gameweek": n, "points": round(sum(d["points"] for d in days), 1), "days": days}
         for n, days in sorted(weeks.items())
     ]
+
+
+def games_played(element):
+    """Count actual NBA appearances. Older responses may have only Gameday-level stats."""
+    fixtures = {
+        fixture_id for fixture in element.get("explain", [])
+        if (fixture_id := fixture.get("fixture")) is not None
+        and any(s.get("identifier") == "minutes" and (s.get("value") or 0) > 0 for s in fixture.get("stats", []))
+    }
+    if fixtures:
+        return len(fixtures)
+    stats = element.get("stats", {})
+    played = stats.get("played")
+    if played is not None:
+        return int(played)
+    minutes = stats.get("minutes")
+    if minutes is not None:
+        return int(minutes > 0)
+    return None
+
+
+def add_performance_stats(totals, stats, captain_doubled):
+    for metric, value in stats.items():
+        if value is not None:
+            totals[metric] = round((totals[metric] or 0) + value, 1)
+    if captain_doubled:
+        totals["captain_doubled"] = True
+
+
+def build_player_performance(entry, history, events, day_picks, day_live, bootstrap, lineup_picks, transfers):
+    """Summarize the games and points earned while each player was rostered."""
+    names = {p["id"]: p["web_name"] for p in bootstrap.get("elements", [])}
+    positions = manager_lineup_positions(lineup_picks)
+    history_days = [d["event"] for d in history.get("current", [])]
+    first_day = entry.get("started_event") or min(history_days or day_picks or [0])
+    through_day = max([entry.get("current_event") or 0, *history_days,
+                       *(e["id"] for e in events if e.get("is_current"))])
+    if not through_day:
+        through_day = max(day_picks, default=0)
+
+    incoming = {}
+    for trade in transfers:
+        event_id, player = trade.get("event"), trade.get("element_in")
+        if event_id is not None and player is not None:
+            incoming.setdefault(event_id, set()).add(player)
+
+    calendar = {}
+    for event in sorted(events, key=lambda event: event["id"]):
+        numbers = gameday_numbers(event.get("name") or "")
+        if numbers is not None:
+            calendar.setdefault(numbers[0], []).append(event)
+
+    weeks = []
+    player_weeks = {player: {} for player in sorted(positions, key=positions.__getitem__)}
+    season_totals = {}
+    incomplete_players = set()
+    missing_completed_picks = False
+    empty_totals = {"games": 0, "scored": 0, "counted": 0, "bench": None}
+    unknown_totals = dict.fromkeys(empty_totals)
+    for week, days in calendar.items():
+        if days[0]["id"] > through_day or days[-1]["id"] < first_day:
+            continue
+        totals = {}
+        rostered = set()
+        incomplete = set()
+        missing_picks = False
+        published_lineup = False
+        for event in days:
+            event_id = event["id"]
+            if event_id < first_day:
+                continue
+            picks = day_picks.get(event_id, {}).get("picks", [])
+            published_lineup = published_lineup or bool(picks)
+            rostered.update(pick["element"] for pick in picks)
+            # Players may be traded in and back out before a Gameday lineup is published.
+            rostered.update(incoming.get(event_id, ()))
+            if not event.get("finished"):
+                continue
+            if not picks:
+                missing_picks = True
+                missing_completed_picks = True
+                continue
+            live = {p["id"]: p for p in day_live.get(event_id, {}).get("elements", [])}
+            for pick in picks:
+                player = pick["element"]
+                element = live.get(player, {})
+                points = element.get("stats", {}).get("total_points")
+                games = games_played(element)
+                multiplier = pick.get("multiplier")
+                position = pick.get("position")
+                scored, counted = pick_points(points, multiplier)
+                captain_doubled = bool(points and multiplier == 2 and pick.get("is_captain"))
+                bench = scored if position is not None and position > 5 and multiplier == 0 and (games or scored) else None
+                stats = {"games": games, "scored": scored, "counted": counted, "bench": bench}
+                # Season totals keep known stats from incomplete Gameweeks.
+                add_performance_stats(season_totals.setdefault(player, unknown_totals.copy()), stats, captain_doubled)
+                if None in (points, games, multiplier, position):
+                    incomplete.add(player)
+                    continue
+                add_performance_stats(totals.setdefault(player, empty_totals.copy()), stats, captain_doubled)
+        incomplete_players.update(incomplete)
+        weeks.append({"gameweek": week, "in_progress": any(not e.get("finished") for e in days),
+                      "missing_picks": missing_picks or not published_lineup})
+        for player in sorted(rostered):
+            player_weeks.setdefault(player, {})[week] = None if player in incomplete else totals.get(player, empty_totals.copy())
+
+    players = []
+    for player, weeks_by_number in player_weeks.items():
+        partial = missing_completed_picks or player in incomplete_players
+        totals = season_totals.get(player, unknown_totals if partial else empty_totals)
+        players.append({
+            "name": names.get(player, f"Player {player}"),
+            "current": player in positions,
+            "weeks": weeks_by_number,
+            "totals": {**totals, "partial": partial},
+        })
+    return {"weeks": weeks, "players": players}
 
 
 def build_trades(transfers, bootstrap):
@@ -190,7 +332,7 @@ def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=N
     live, picks: Lineup inputs, see build_lineup.
     histories: {team_id: /entry/{id}/history/ response}; events: bootstrap-static `events`.
     fixtures: /fixtures/ response; with bootstrap it adds `days` and each Lineup player's `next`.
-    day_picks: {team_id: {Gameday id: picks}}, day_live: {Gameday id: live}; with histories they add `breakdown`."""
+    day_picks: {team_id: {Gameday id: picks}}, day_live: {Gameday id: live}; add Scores and Player Performance."""
     teams = [
         {
             "id": e["id"],
@@ -218,7 +360,12 @@ def build_page_data(raw_entries, updated, transfers=None, bootstrap=None, live=N
         team["records"] = records(histories[key], events)
         team["values"] = team_values(histories[key], events)
         if day_picks is not None and day_live is not None and bootstrap:
-            team["breakdown"] = build_breakdown(histories[key], events, day_picks[key], day_live, bootstrap)
+            team_days = day_picks.get(key, {})
+            team["breakdown"] = build_breakdown(histories[key], events, team_days, day_live, bootstrap)
+            latest_picks = (picks or {}).get(str(team["id"])) or team_days.get(max(team_days, default=0), {})
+            team["performance"] = build_player_performance(
+                raw_entries[key], histories[key], events, team_days, day_live, bootstrap, latest_picks,
+                (transfers or {}).get(key, []))
     if transfers is not None:
         for t, key in zip(teams, raw_entries):
             t["trades"] = build_trades(transfers[key], bootstrap)
