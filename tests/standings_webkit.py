@@ -1,4 +1,4 @@
-"""Exercise Season standings with fixture-backed data at iPhone viewport sizes."""
+"""Exercise navigation, Season standings and Player Performance at iPhone viewport sizes."""
 
 import json
 from pathlib import Path
@@ -11,11 +11,62 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE_URL = "http://fantasy.test"
 
 
+def check_player_performance(page, width):
+    page.get_by_role("tab", name="Player Performance").tap()
+    performance = page.get_by_role("table", name="Player Performance")
+    expect(performance.get_by_role("columnheader", name="GW25 In progress")).to_be_visible()
+    expect(performance.get_by_role("columnheader", name="GW1", exact=True)).to_have_count(1)
+    expect(performance.get_by_role("rowheader", name="Current roster")).to_be_visible()
+    expect(performance.get_by_role("rowheader", name="Former players")).to_be_visible()
+    expect(performance.locator(".group th, .player-name th")).to_have_text([
+        "Current roster", "Zulu Starter", "Mango Bench", "Apple Bench",
+        "Former players", "Alpha Former", "Former Player",
+    ])
+    expect(performance.get_by_role("rowheader", name="Bench points")).to_have_count(0)
+    expect(performance.get_by_text("Off roster", exact=True).first).to_be_visible()
+    expect(performance.get_by_text("Unavailable", exact=True).first).to_be_visible()
+    expect(performance.locator(".games.zero").first).to_have_text("0")
+    bench = performance.get_by_role("cell", name="21 points counted, 7 bench points")
+    expect(bench.locator("i")).to_have_text("7")
+    expect(bench.locator("i")).to_have_css("font-style", "italic")
+
+    scroll = page.get_by_role("region", name="Player performance, scroll for earlier Gameweeks")
+    pinned = performance.get_by_role("columnheader", name="Player / metric")
+    start = pinned.bounding_box()["x"]
+    scroll.evaluate("(region) => region.scrollLeft = 500")
+    assert scroll.evaluate("(region) => region.scrollLeft") == 500
+    assert abs(pinned.bounding_box()["x"] - start) <= 1
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+    page.get_by_role("combobox", name="Team", exact=True).select_option(index=1)
+    expect(page.get_by_text("Player performance is unavailable.")).to_be_visible()
+
+
 def check_standings():
     entry = json.loads((ROOT / "tests/fixtures/entry-12113.json").read_text())
     ranked = dict(entry, leagues={"classic": [{"id": 2073, "entry_rank": 2}]})
     unranked = dict(entry, id=2, name="A Team With a Long Name for Mobile Standings")
     data = build_page_data({"12113": ranked, "2": unranked}, "2026-12-13T09:00:00Z")
+    weeks = [{"gameweek": week, "in_progress": week == 25} for week in range(1, 26)]
+    data["teams"][0].update(
+        gameweeks=[dict(week, points=410) for week in weeks],
+        breakdown=[{"gameweek": week, "points": 21, "days": [
+            {"day": 1, "points": 21, "trade_cost": 0, "players": []},
+        ]} for week in [24, 25]],
+        performance={
+            "weeks": weeks,
+            "players": [
+                {"name": "Zulu Starter", "current": True, "weeks": {
+                    25: {"games": 2, "scored": 28, "counted": 21, "bench": 7},
+                    24: {"games": 0, "scored": 0, "counted": 0, "bench": None},
+                    23: None,
+                }},
+                {"name": "Mango Bench", "current": True, "weeks": {}},
+                {"name": "Apple Bench", "current": True, "weeks": {}},
+                {"name": "Former Player", "current": False, "weeks": {}},
+                {"name": "Alpha Former", "current": False, "weeks": {}},
+            ],
+        },
+    )
     html = (ROOT / "site/index.html").read_text()
 
     with sync_playwright() as playwright:
@@ -37,10 +88,18 @@ def check_standings():
                 )
                 expect(rank_row.get_by_role("cell")).to_have_text(["2", "—"])
                 expect(standings.get_by_role("rowheader", name="Overall rank")).to_have_count(0)
+                expect(page.get_by_role("table", name="Gameweek scores")).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth") <= width, (
                     f"Page overflows at {width} × {height}"
                 )
-                print(f"Season standings passed at {width} × {height}")
+                for tab in ("Overview", "Lineup", "Scores", "Next games"):
+                    page.get_by_role("tab", name=tab, exact=True).tap()
+                    assert page.evaluate("document.documentElement.scrollWidth") <= width, (tab, width)
+                    if tab == "Scores":
+                        page.get_by_role("combobox", name="Gameweek").select_option(index=1)
+                        expect(page.locator("#scores")).to_be_visible()
+                check_player_performance(page, width)
+                print(f"Season standings and Player Performance passed at {width} × {height}")
 
 
 if __name__ == "__main__":
