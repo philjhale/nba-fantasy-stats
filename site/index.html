@@ -197,6 +197,7 @@
 </section>
 <section role="tabpanel" id="panel-performance" aria-labelledby="tab-performance" hidden>
   <p class="note" id="performance-key"><i class="bench-text">Grey italics</i> show points scored on the bench.
+    <b>(C)</b> means the counted points include doubled captain points.
     In-progress Gameweeks include completed Gamedays.</p>
   <p class="note" id="no-performance" hidden>Player performance is unavailable.</p>
   <div class="surface scroll performance-scroll" role="region" aria-label="Player performance, scroll for earlier Gameweeks" tabindex="0">
@@ -388,6 +389,7 @@ fetch("data.json").then(r => r.json()).then(data => {
       scored: scoredTotal ? scoredTotal.points : sum("scored"),
       counted: sum("counted"),
       bench: sum("bench"),
+      captain_doubled: available.some(stats => stats.captain_doubled),
       partial: partial || Boolean(scoredTotal?.partial),
     };
   };
@@ -454,13 +456,20 @@ fetch("data.json").then(r => r.json()).then(data => {
             const value = stats[field];
             const className = value == null ? "missing" : field === "games" ? (value === 0 ? "games zero" : "games") : "";
             const score = tableCell(row, value == null ? "Unavailable" : whole(value), "td", className);
-            if (field === "counted" && value != null && stats.bench != null) {
+            if (field !== "counted" || value == null) continue;
+            const scoreLabel = `${whole(value)} points counted`
+              + (stats.captain_doubled ? ", including doubled captain points" : "");
+            if (stats.captain_doubled) score.append(" (C)");
+            if (stats.bench != null) {
               const bench = document.createElement("i");
               bench.className = "bench-text";
               bench.textContent = whole(stats.bench);
               bench.title = "Points scored on the bench";
               score.append(" ", bench);
-              score.setAttribute("aria-label", `${whole(value)} points counted, ${whole(stats.bench)} bench points`);
+            }
+            if (stats.captain_doubled || stats.bench != null) {
+              score.setAttribute("aria-label", scoreLabel
+                + (stats.bench == null ? "" : `, ${whole(stats.bench)} bench points`));
             }
           }
         }

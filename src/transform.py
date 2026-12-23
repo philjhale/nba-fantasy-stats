@@ -211,10 +211,12 @@ def games_played(element):
     return None
 
 
-def add_performance_stats(totals, stats):
+def add_performance_stats(totals, stats, captain_doubled):
     for metric, value in stats.items():
         if value is not None:
             totals[metric] = round((totals[metric] or 0) + value, 1)
+    if captain_doubled:
+        totals["captain_doubled"] = True
 
 
 def build_player_performance(entry, history, events, day_picks, day_live, bootstrap, lineup_picks, transfers):
@@ -279,14 +281,15 @@ def build_player_performance(entry, history, events, day_picks, day_live, bootst
                 multiplier = pick.get("multiplier")
                 position = pick.get("position")
                 scored, counted = pick_points(points, multiplier)
+                captain_doubled = bool(points and multiplier == 2 and pick.get("is_captain"))
                 bench = scored if position is not None and position > 5 and multiplier == 0 and (games or scored) else None
                 stats = {"games": games, "scored": scored, "counted": counted, "bench": bench}
                 # Season totals keep known stats from incomplete Gameweeks.
-                add_performance_stats(season_totals.setdefault(player, unknown_totals.copy()), stats)
+                add_performance_stats(season_totals.setdefault(player, unknown_totals.copy()), stats, captain_doubled)
                 if None in (points, games, multiplier, position):
                     incomplete.add(player)
                     continue
-                add_performance_stats(totals.setdefault(player, empty_totals.copy()), stats)
+                add_performance_stats(totals.setdefault(player, empty_totals.copy()), stats, captain_doubled)
         incomplete_players.update(incomplete)
         weeks.append({"gameweek": week, "in_progress": any(not e.get("finished") for e in days),
                       "missing_picks": missing_picks or not published_lineup})

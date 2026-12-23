@@ -383,7 +383,7 @@ class PlayerPerformance(unittest.TestCase):
         self.assertEqual([(w["gameweek"], w["in_progress"]) for w in performance["weeks"]], [(1, False), (2, True)])
         players = {p["name"]: p for p in performance["players"]}
         self.assertEqual({name for name, p in players.items() if p["current"]}, {"A", "B", "D", "Player 6"})
-        self.assertEqual(players["A"]["weeks"][1], {"games": 2, "scored": 33.5, "counted": 21.0, "bench": 23.0})
+        self.assertEqual(players["A"]["weeks"][1], {"games": 2, "scored": 33.5, "counted": 21.0, "bench": 23.0, "captain_doubled": True})
         self.assertEqual(players["A"]["weeks"][2], {"games": 0, "scored": 0, "counted": 0, "bench": None})
         self.assertEqual(players["B"]["weeks"][1], {"games": 2, "scored": 9.0, "counted": 9.0, "bench": 0.0})
         self.assertEqual(players["B"]["weeks"][2]["bench"], -1.0)
@@ -398,14 +398,14 @@ class PlayerPerformance(unittest.TestCase):
         self.assertFalse(weeks[1]["missing_picks"])
         players = {p["name"]: p for p in performance["players"]}
         self.assertEqual(players["A"]["totals"],
-                         {"games": 1, "scored": 10.5, "counted": 21.0, "bench": None, "partial": True})
+                         {"games": 1, "scored": 10.5, "counted": 21.0, "bench": None, "partial": True, "captain_doubled": True})
         self.assertEqual(players["D"]["totals"],
                          {"games": None, "scored": None, "counted": 0, "bench": None, "partial": True})
 
     def test_totals_stats_across_completed_gamedays_on_the_team(self):
         players = {p["name"]: p for p in self.build()["players"]}
         self.assertEqual(players["A"]["totals"],
-                         {"games": 2, "scored": 33.5, "counted": 21.0, "bench": 23.0, "partial": False})
+                         {"games": 2, "scored": 33.5, "counted": 21.0, "bench": 23.0, "captain_doubled": True, "partial": False})
         self.assertEqual(players["B"]["totals"],
                          {"games": 3, "scored": 8.0, "counted": 9.0, "bench": -1.0, "partial": False})
         self.assertEqual(players["C"]["totals"],

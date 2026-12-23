@@ -26,7 +26,8 @@ def check_player_performance(page, width):
     expect(performance.get_by_text("Off roster", exact=True).first).to_be_visible()
     expect(performance.get_by_text("Unavailable", exact=True).first).to_be_visible()
     expect(performance.locator(".games.zero").first).to_have_text("0")
-    bench = performance.get_by_role("cell", name="21 points counted, 7 bench points")
+    bench = performance.get_by_role("cell", name="21 points counted, including doubled captain points, 7 bench points")
+    expect(bench).to_have_text("21 (C) 7")
     expect(bench.locator("i")).to_have_text("7")
     expect(bench.locator("i")).to_have_css("font-style", "italic")
     headers = performance.get_by_role("columnheader")
@@ -37,8 +38,8 @@ def check_player_performance(page, width):
         name = page.get_by_role("rowheader", name=player, exact=True)
         return performance.locator("tbody").filter(has=name).locator(".metric-row td:nth-child(2)")
 
-    expect(total_cells("Zulu Starter")).to_have_text(["3", "38.5", "31.5 7"])
-    expect(performance.get_by_role("cell", name="31.5 points counted, 7 bench points")).to_be_visible()
+    expect(total_cells("Zulu Starter")).to_have_text(["3", "28", "31.5 (C) 7"])
+    expect(performance.get_by_role("cell", name="31.5 points counted, including doubled captain points, 7 bench points")).to_be_visible()
     expect(total_cells("Alpha Former")).to_have_text(["2", "16.5", "4.5 12"])
     expect(performance.get_by_role("row", name="Alpha Former Partial")).to_be_visible()
     expect(total_cells("Mango Bench").first).to_have_text("Unavailable")
@@ -69,7 +70,7 @@ def check_standings():
             "weeks": weeks,
             "players": [
                 {"name": "Zulu Starter", "current": True, "weeks": {
-                    25: {"games": 2, "scored": 28, "counted": 21, "bench": 7},
+                    25: {"games": 2, "scored": 17.5, "counted": 21, "bench": 7, "captain_doubled": True},
                     24: {"games": 1, "scored": 10.5, "counted": 10.5, "bench": None},
                     23: {"games": 0, "scored": 0, "counted": 0, "bench": None},
                 }},
