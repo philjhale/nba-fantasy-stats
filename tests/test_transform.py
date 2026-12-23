@@ -360,7 +360,7 @@ class PlayerPerformance(unittest.TestCase):
             1: {"picks": [pick(1, multiplier=2), pick(2, 6, 0), pick(3, 7, 0)]},
             2: {"picks": [pick(1, 6, 0), pick(2)],
                 "automatic_subs": [{"element_in": 2, "element_out": 1}]},
-            3: {"picks": [pick(1), pick(2, 6, 0), pick(4)]},
+            3: {"picks": [pick(1), pick(2, 6, 0), pick(4, 7, 0)]},
             4: {"picks": [pick(1, 7, 0), pick(2, 2), pick(4, 6, 0), pick(6, 1)],
                 "automatic_subs": [{"element_in": 6, "element_out": 4}]},
         }
@@ -392,9 +392,24 @@ class PlayerPerformance(unittest.TestCase):
         self.assertEqual(players["Player 6"]["weeks"][2], {"games": 0, "scored": 0, "counted": 0, "bench": None})
 
     def test_missing_completed_picks_leave_the_gameweek_unavailable(self):
-        weeks = self.build(missing_picks=True)["weeks"]
+        performance = self.build(missing_picks=True)
+        weeks = performance["weeks"]
         self.assertTrue(weeks[0]["missing_picks"])
         self.assertFalse(weeks[1]["missing_picks"])
+        players = {p["name"]: p for p in performance["players"]}
+        self.assertEqual(players["A"]["totals"],
+                         {"games": 1, "scored": 10.5, "counted": 21.0, "bench": None, "partial": True})
+        self.assertEqual(players["D"]["totals"],
+                         {"games": None, "scored": None, "counted": 0, "bench": None, "partial": True})
+
+    def test_totals_stats_across_completed_gamedays_on_the_team(self):
+        players = {p["name"]: p for p in self.build()["players"]}
+        self.assertEqual(players["A"]["totals"],
+                         {"games": 2, "scored": 33.5, "counted": 21.0, "bench": 23.0, "partial": False})
+        self.assertEqual(players["B"]["totals"],
+                         {"games": 3, "scored": 8.0, "counted": 9.0, "bench": -1.0, "partial": False})
+        self.assertEqual(players["C"]["totals"],
+                         {"games": 0, "scored": 0.0, "counted": 0.0, "bench": None, "partial": False})
 
     def test_current_players_follow_manager_lineup_before_former_players(self):
         players = self.build()["players"]

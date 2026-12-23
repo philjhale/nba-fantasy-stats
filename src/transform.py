@@ -146,7 +146,11 @@ def gameweeks(history, events):
 
 def pick_points(points, multiplier):
     """A player's raw fantasy points and their contribution to the Team."""
-    return x10(points), x10(points * multiplier)
+    scored = x10(points) if points is not None else None
+    if multiplier == 0:
+        return scored, 0
+    counted = x10(points * multiplier) if points is not None and multiplier is not None else None
+    return scored, counted
 
 
 def build_breakdown(history, events, day_picks, day_live, bootstrap):
@@ -207,6 +211,12 @@ def games_played(element):
     return None
 
 
+def add_performance_stats(totals, stats):
+    for metric, value in stats.items():
+        if value is not None:
+            totals[metric] = round((totals[metric] or 0) + value, 1)
+
+
 def build_player_performance(entry, history, events, day_picks, day_live, bootstrap, lineup_picks, transfers):
     """Summarize the games and points earned while each player was rostered."""
     names = {p["id"]: p["web_name"] for p in bootstrap.get("elements", [])}
@@ -232,7 +242,11 @@ def build_player_performance(entry, history, events, day_picks, day_live, bootst
 
     weeks = []
     player_weeks = {player: {} for player in sorted(positions, key=positions.__getitem__)}
+    season_totals = {}
+    incomplete_players = set()
+    missing_completed_picks = False
     empty_totals = {"games": 0, "scored": 0, "counted": 0, "bench": None}
+    unknown_totals = dict.fromkeys(empty_totals)
     for week, days in calendar.items():
         if days[0]["id"] > through_day or days[-1]["id"] < first_day:
             continue
@@ -254,6 +268,7 @@ def build_player_performance(entry, history, events, day_picks, day_live, bootst
                 continue
             if not picks:
                 missing_picks = True
+                missing_completed_picks = True
                 continue
             live = {p["id"]: p for p in day_live.get(event_id, {}).get("elements", [])}
             for pick in picks:
@@ -263,28 +278,32 @@ def build_player_performance(entry, history, events, day_picks, day_live, bootst
                 games = games_played(element)
                 multiplier = pick.get("multiplier")
                 position = pick.get("position")
+                scored, counted = pick_points(points, multiplier)
+                bench = scored if position is not None and position > 5 and multiplier == 0 and (games or scored) else None
+                stats = {"games": games, "scored": scored, "counted": counted, "bench": bench}
+                # Season totals keep known stats from incomplete Gameweeks.
+                add_performance_stats(season_totals.setdefault(player, unknown_totals.copy()), stats)
                 if None in (points, games, multiplier, position):
                     incomplete.add(player)
                     continue
-                scored, counted = pick_points(points, multiplier)
-                total = totals.setdefault(player, empty_totals.copy())
-                total["games"] += games
-                total["scored"] = round(total["scored"] + scored, 1)
-                total["counted"] = round(total["counted"] + counted, 1)
-                if position > 5 and multiplier == 0 and (games or scored):
-                    total["bench"] = round((total["bench"] or 0) + scored, 1)
+                add_performance_stats(totals.setdefault(player, empty_totals.copy()), stats)
+        incomplete_players.update(incomplete)
         weeks.append({"gameweek": week, "in_progress": any(not e.get("finished") for e in days),
                       "missing_picks": missing_picks or not published_lineup})
         for player in sorted(rostered):
             player_weeks.setdefault(player, {})[week] = None if player in incomplete else totals.get(player, empty_totals.copy())
 
-    return {
-        "weeks": weeks,
-        "players": [
-            {"name": names.get(player, f"Player {player}"), "current": player in positions, "weeks": totals}
-            for player, totals in player_weeks.items()
-        ],
-    }
+    players = []
+    for player, weeks_by_number in player_weeks.items():
+        partial = missing_completed_picks or player in incomplete_players
+        totals = season_totals.get(player, unknown_totals if partial else empty_totals)
+        players.append({
+            "name": names.get(player, f"Player {player}"),
+            "current": player in positions,
+            "weeks": weeks_by_number,
+            "totals": {**totals, "partial": partial},
+        })
+    return {"weeks": weeks, "players": players}
 
 
 def build_trades(transfers, bootstrap):
