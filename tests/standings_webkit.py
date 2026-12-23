@@ -29,8 +29,9 @@ def check_player_performance(page, width):
     bench = performance.get_by_role("cell", name="21 points counted, 7 bench points")
     expect(bench.locator("i")).to_have_text("7")
     expect(bench.locator("i")).to_have_css("font-style", "italic")
-    expect(performance.get_by_role("rowheader", name="Points scored Total 38.5")).to_be_visible()
-    expect(performance.get_by_role("rowheader", name="Points scored Partial total 12")).to_be_visible()
+    total = performance.get_by_role("rowheader", name="Points scored Total 38.5")
+    expect(total).to_be_visible()
+    expect(performance.get_by_role("rowheader", name="Points scored Partial total 16.5")).to_be_visible()
     expect(performance.get_by_role("rowheader", name="Points scored Total unavailable")).to_be_visible()
 
     scroll = page.get_by_role("region", name="Player performance, scroll for earlier Gameweeks")
@@ -39,7 +40,6 @@ def check_player_performance(page, width):
     scroll.evaluate("(region) => region.scrollLeft = 500")
     assert scroll.evaluate("(region) => region.scrollLeft") == 500
     assert abs(pinned.bounding_box()["x"] - start) <= 1
-    total = performance.get_by_role("rowheader", name="Points scored Total 38.5")
     assert abs(total.bounding_box()["x"] - start) <= 1
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     page.get_by_role("combobox", name="Team", exact=True).select_option(index=1)
@@ -70,7 +70,7 @@ def check_standings():
                 }},
                 {"name": "Apple Bench", "current": True, "weeks": {}},
                 {"name": "Former Player", "current": False, "weeks": {}},
-                {"name": "Alpha Former", "current": False, "weeks": {
+                {"name": "Alpha Former", "current": False, "scored_total": {"points": 16.5, "partial": True}, "weeks": {
                     5: {"games": 1, "scored": 12, "counted": 0, "bench": 12},
                     4: None,
                 }},

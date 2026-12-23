@@ -376,6 +376,13 @@ fetch("data.json").then(r => r.json()).then(data => {
     line("Day score", d => whole(d.points)).lastChild.textContent = whole(w.points);
   };
   gwPicker.onchange = renderWeek;
+  const scoredTotalFromWeeks = weeklyStats => {
+    const partial = weeklyStats.includes(null);
+    const available = weeklyStats.filter(stats => stats != null);
+    if (partial && !available.length) return { points: null, partial };
+    const sum = available.reduce((total, stats) => total + stats.scored, 0);
+    return { points: Number(sum.toFixed(1)), partial };
+  };
   const showPerformance = performance => {
     const table = document.getElementById("performance");
     const scroll = table.parentElement;
@@ -419,13 +426,11 @@ fetch("data.json").then(r => r.json()).then(data => {
           row.className = "metric-row";
           const metric = tableCell(row, label, "th", "pinned", "row");
           if (field === "scored") {
-            const availableStats = weeklyStats.filter(stats => stats != null);
-            const incomplete = weeklyStats.includes(null);
-            const sum = availableStats.reduce((total, stats) => total + stats.scored, 0);
+            const { points, partial } = player.scored_total ?? scoredTotalFromWeeks(weeklyStats);
             const total = document.createElement("strong");
             total.className = "scored-total";
-            total.textContent = incomplete && !availableStats.length ? "Total unavailable" :
-              `${incomplete ? "Partial total" : "Total"} ${whole(Number(sum.toFixed(1)))}`;
+            total.textContent = points == null ? "Total unavailable" :
+              `${partial ? "Partial total" : "Total"} ${whole(points)}`;
             metric.append(" ", total);
           }
           for (const stats of weeklyStats) {
