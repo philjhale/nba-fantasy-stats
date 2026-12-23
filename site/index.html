@@ -32,7 +32,7 @@
   h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.2; overflow-wrap: anywhere; }
   select { width: 100%; min-height: 44px; padding: 8px var(--pad); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; }
   .masthead select { flex: 0 1 16rem; min-width: 0; }
-  :where(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :where(button, select, .performance-scroll):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   small, .note, .legend { color: var(--muted); }
   [hidden] { display: none !important; }
 
@@ -75,6 +75,18 @@
   .scores td.out, .fixtures td.none { color: var(--muted); }
   .scores .tot { font-weight: 700; border-left: 1px solid var(--line); }
   .scores .mv { display: block; font-size: .7rem; font-weight: 700; }
+  .performance { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }
+  .performance .pinned { position: sticky; left: 0; z-index: 1; width: 8rem; max-width: 8rem; min-width: 8rem; border-right: 1px solid var(--line); overflow-wrap: anywhere; }
+  .performance :is(th, td):not(.pinned) { min-width: 4.75rem; text-align: center; }
+  .performance thead small { display: block; color: var(--accent); font-weight: 500; white-space: nowrap; }
+  .performance .metric-row > * { padding-block: 4px; border-right: 1px solid var(--line); }
+  .performance .metric-row th { background: var(--surface); color: var(--muted); font-size: .75rem; font-weight: 500; }
+  .performance .player-name > * { background: var(--subtle); }
+  .performance .current-player th { color: var(--accent); }
+  .performance .games { background: var(--subtle); font-weight: 700; }
+  .performance .games.zero { background: #fff4f2; color: var(--negative); }
+  .performance .bench-text { margin-inline-start: .35em; }
+  .performance .missing { color: var(--muted); font-size: .75rem; }
   .fixtures :is(th, td):not(:first-child) { text-align: center; }
   .fixtures thead th { white-space: pre; }
   .fixtures tbody th[scope="row"] { font-weight: 400; }
@@ -117,6 +129,7 @@
     .tabs { flex-wrap: wrap; }
     .tabs button { flex: 1 1 26%; }
     .table :is(th, td) { padding: 7px 5px; }
+    .performance .pinned { width: 6.5rem; min-width: 6.5rem; max-width: 6.5rem; }
     .comparison { table-layout: fixed; font-size: .8125rem; }
     .comparison thead th { min-width: 0; vertical-align: top; }
     .comparison thead th:first-child { width: 31%; }
@@ -135,6 +148,7 @@
   <button role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
   <button role="tab" id="tab-lineup" aria-controls="panel-lineup" aria-selected="false" tabindex="-1">Lineup</button>
   <button role="tab" id="tab-scores" aria-controls="panel-scores" aria-selected="false" tabindex="-1">Scores</button>
+  <button role="tab" id="tab-performance" aria-controls="panel-performance" aria-selected="false" tabindex="-1">Player Performance</button>
   <button role="tab" id="tab-next" aria-controls="panel-next" aria-selected="false" tabindex="-1">Next games</button>
   <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Team Comparison</button>
 </div>
@@ -180,6 +194,14 @@
     <li>Day score is net of Trade cost.</li>
   </ul>
 </section>
+<section role="tabpanel" id="panel-performance" aria-labelledby="tab-performance" hidden>
+  <p class="note" id="performance-key"><i class="bench-text">Grey italics</i> show points scored on the bench.
+    In-progress Gameweeks include completed Gamedays.</p>
+  <p class="note" id="no-performance" hidden>Player performance is unavailable.</p>
+  <div class="surface scroll performance-scroll" role="region" aria-label="Player performance, scroll for earlier Gameweeks" tabindex="0">
+    <table class="table performance" id="performance" aria-labelledby="tab-performance" aria-describedby="performance-key"></table>
+  </div>
+</section>
 <section role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden>
   <div class="notes">
     <p class="note"><span class="projected-key">✓</span> Marks a fixture projected to count toward your fantasy score. Scheduled starters count first, then scheduled bench players fill open spots in bench order.</p>
@@ -221,6 +243,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     showRecords(t);
     showValue(t.values || []);
     showScores(t.breakdown || []);
+    showPerformance(t.performance);
     const gws = t.gameweeks || [];
     const max = Math.max(1, ...gws.map(g => g.points), t.average_points || 0);
     const pct = v => (Math.max(v, 0) / max * 100) + "%";
@@ -344,6 +367,80 @@ fetch("data.json").then(r => r.json()).then(data => {
     line("Day score", d => whole(d.points)).lastChild.textContent = whole(w.points);
   };
   gwPicker.onchange = renderWeek;
+  const showPerformance = performance => {
+    const table = document.getElementById("performance");
+    const scroll = table.parentElement;
+    const available = Boolean(performance?.weeks.length && performance.players.length);
+    document.getElementById("no-performance").hidden = available;
+    document.getElementById("performance-key").hidden = !available;
+    scroll.hidden = !available;
+    table.replaceChildren();
+    if (!available) return;
+
+    const weeks = [...performance.weeks].reverse();
+    const cell = (row, value, tag = "td", className = "", scope = "") => {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      node.className = className;
+      if (scope) node.scope = scope;
+      row.append(node);
+      return node;
+    };
+    const headings = table.createTHead().insertRow();
+    cell(headings, "Player / metric", "th", "pinned", "col");
+    weeks.forEach(week => {
+      const heading = cell(headings, "GW" + week.gameweek, "th", "", "col");
+      if (week.in_progress) {
+        const status = document.createElement("small");
+        status.textContent = "In progress";
+        heading.append(" ", status);
+      }
+    });
+
+    const metrics = [["Games played", "games"], ["Points scored", "scored"], ["Points counted", "counted"]];
+    for (const [label, current] of [["Current roster", true], ["Former players", false]]) {
+      const players = performance.players.filter(p => p.current === current).sort((a, b) => a.name.localeCompare(b.name));
+      if (!players.length) continue;
+      const group = table.createTBody().insertRow();
+      group.className = "group";
+      cell(group, label, "th", "pinned", "rowgroup");
+      cell(group, "").colSpan = weeks.length;
+      for (const player of players) {
+        const body = table.createTBody();
+        const heading = body.insertRow();
+        heading.className = current ? "player-name current-player" : "player-name";
+        cell(heading, player.name, "th", "pinned", "rowgroup");
+        cell(heading, "").colSpan = weeks.length;
+        for (const [label, field] of metrics) {
+          const row = body.insertRow();
+          row.className = "metric-row";
+          cell(row, label, "th", "pinned", "row");
+          for (const week of weeks) {
+            const stats = player.weeks[week.gameweek];
+            if (week.missing_picks || stats == null) {
+              if (field === "games") {
+                const status = week.missing_picks || stats === null ? "Unavailable" : "Off roster";
+                cell(row, status, "td", "missing").rowSpan = metrics.length;
+              }
+              continue;
+            }
+            const value = stats[field];
+            const className = field === "games" ? (value === 0 ? "games zero" : "games") : "";
+            const score = cell(row, whole(value), "td", className);
+            if (field === "counted" && stats.bench != null) {
+              const bench = document.createElement("i");
+              bench.className = "bench-text";
+              bench.textContent = whole(stats.bench);
+              bench.title = "Points scored on the bench";
+              score.append(" ", bench);
+              score.setAttribute("aria-label", `${whole(value)} points counted, ${whole(stats.bench)} bench points`);
+            }
+          }
+        }
+      }
+    }
+    scroll.scrollLeft = 0;
+  };
   const showFixtures = (t, days) => {
     const tbl = document.getElementById("fixtures");
     tbl.innerHTML = "";
