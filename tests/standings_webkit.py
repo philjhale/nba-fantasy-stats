@@ -38,8 +38,8 @@ def check_player_performance(page, width):
         name = page.get_by_role("rowheader", name=player, exact=True)
         return performance.locator("tbody").filter(has=name).locator(".metric-row td:nth-child(2)")
 
-    expect(total_cells("Zulu Starter")).to_have_text(["3", "28", "31.5 (C) 7"])
-    expect(performance.get_by_role("cell", name="31.5 points counted, including doubled captain points, 7 bench points")).to_be_visible()
+    expect(total_cells("Zulu Starter")).to_have_text(["3", "28", "31.5 7"])
+    expect(performance.get_by_role("cell", name="31.5 points counted, 7 bench points")).to_be_visible()
     expect(total_cells("Alpha Former")).to_have_text(["2", "16.5", "4.5 12"])
     expect(performance.get_by_role("row", name="Alpha Former Partial")).to_be_visible()
     expect(total_cells("Mango Bench").first).to_have_text("Unavailable")

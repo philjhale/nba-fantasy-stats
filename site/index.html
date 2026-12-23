@@ -389,7 +389,6 @@ fetch("data.json").then(r => r.json()).then(data => {
       scored: scoredTotal ? scoredTotal.points : sum("scored"),
       counted: sum("counted"),
       bench: sum("bench"),
-      captain_doubled: available.some(stats => stats.captain_doubled),
       partial: partial || Boolean(scoredTotal?.partial),
     };
   };
@@ -457,9 +456,10 @@ fetch("data.json").then(r => r.json()).then(data => {
             const className = value == null ? "missing" : field === "games" ? (value === 0 ? "games zero" : "games") : "";
             const score = tableCell(row, value == null ? "Unavailable" : whole(value), "td", className);
             if (field !== "counted" || value == null) continue;
+            const showCaptain = stats !== totals && stats.captain_doubled;
             const scoreLabel = `${whole(value)} points counted`
-              + (stats.captain_doubled ? ", including doubled captain points" : "");
-            if (stats.captain_doubled) score.append(" (C)");
+              + (showCaptain ? ", including doubled captain points" : "");
+            if (showCaptain) score.append(" (C)");
             if (stats.bench != null) {
               const bench = document.createElement("i");
               bench.className = "bench-text";
@@ -467,7 +467,7 @@ fetch("data.json").then(r => r.json()).then(data => {
               bench.title = "Points scored on the bench";
               score.append(" ", bench);
             }
-            if (stats.captain_doubled || stats.bench != null) {
+            if (showCaptain || stats.bench != null) {
               score.setAttribute("aria-label", scoreLabel
                 + (stats.bench == null ? "" : `, ${whole(stats.bench)} bench points`));
             }
