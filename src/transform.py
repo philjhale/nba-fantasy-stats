@@ -271,7 +271,7 @@ def build_player_performance(entry, history, events, day_picks, day_live, bootst
         weeks.append({"gameweek": week, "in_progress": any(not e.get("finished") for e in days),
                       "missing_picks": missing_picks or not published_lineup})
         for player in sorted(rostered):
-            player_weeks.setdefault(player, {})[week] = None if player in incomplete else totals.get(player, empty_totals)
+            player_weeks.setdefault(player, {})[week] = None if player in incomplete else totals.get(player, empty_totals.copy())
 
     return {
         "weeks": weeks,
