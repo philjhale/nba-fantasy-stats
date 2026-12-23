@@ -39,7 +39,8 @@ def check_player_performance(page, width):
 
     expect(total_cells("Zulu Starter")).to_have_text(["3", "38.5", "31.5 7"])
     expect(performance.get_by_role("cell", name="31.5 points counted, 7 bench points")).to_be_visible()
-    expect(total_cells("Alpha Former")).to_have_text(["2 Partial", "16.5", "4.5 12"])
+    expect(total_cells("Alpha Former")).to_have_text(["2", "16.5", "4.5 12"])
+    expect(performance.get_by_role("row", name="Alpha Former Partial")).to_be_visible()
     expect(total_cells("Mango Bench").first).to_have_text("Unavailable")
 
     scroll = page.get_by_role("region", name="Player performance, scroll for earlier Gameweeks")

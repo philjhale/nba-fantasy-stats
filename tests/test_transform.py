@@ -360,7 +360,7 @@ class PlayerPerformance(unittest.TestCase):
             1: {"picks": [pick(1, multiplier=2), pick(2, 6, 0), pick(3, 7, 0)]},
             2: {"picks": [pick(1, 6, 0), pick(2)],
                 "automatic_subs": [{"element_in": 2, "element_out": 1}]},
-            3: {"picks": [pick(1), pick(2, 6, 0), pick(4)]},
+            3: {"picks": [pick(1), pick(2, 6, 0), pick(4, 7, 0)]},
             4: {"picks": [pick(1, 7, 0), pick(2, 2), pick(4, 6, 0), pick(6, 1)],
                 "automatic_subs": [{"element_in": 6, "element_out": 4}]},
         }
@@ -400,7 +400,7 @@ class PlayerPerformance(unittest.TestCase):
         self.assertEqual(players["A"]["totals"],
                          {"games": 1, "scored": 10.5, "counted": 21.0, "bench": None, "partial": True})
         self.assertEqual(players["D"]["totals"],
-                         {"games": None, "scored": None, "counted": None, "bench": None, "partial": True})
+                         {"games": None, "scored": None, "counted": 0, "bench": None, "partial": True})
 
     def test_totals_stats_across_completed_gamedays_on_the_team(self):
         players = {p["name"]: p for p in self.build()["players"]}

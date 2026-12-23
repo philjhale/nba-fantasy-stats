@@ -426,12 +426,19 @@ fetch("data.json").then(r => r.json()).then(data => {
       for (const player of players) {
         const weeklyStats = weeks.map(week => week.missing_picks ? null : player.weeks[week.gameweek]);
         const totals = player.totals ?? performanceTotalsFromWeeks(weeklyStats, player.scored_total);
-        const columns = [metrics.every(([, field]) => totals[field] == null) ? null : totals, ...weeklyStats];
+        const totalsAvailable = metrics.some(([, field]) => totals[field] != null);
+        const columns = [totalsAvailable ? totals : null, ...weeklyStats];
         const body = table.createTBody();
         const heading = body.insertRow();
         heading.className = current ? "player-name current-player" : "player-name";
         tableCell(heading, player.name, "th", "pinned", "rowgroup");
-        tableCell(heading, "").colSpan = columns.length;
+        const totalsHeading = tableCell(heading, "");
+        if (totalsAvailable && totals.partial) {
+          const status = document.createElement("small");
+          status.textContent = "Partial";
+          totalsHeading.append(status);
+        }
+        tableCell(heading, "").colSpan = weeks.length;
         for (const [label, field] of metrics) {
           const row = body.insertRow();
           row.className = "metric-row";
@@ -447,11 +454,6 @@ fetch("data.json").then(r => r.json()).then(data => {
             const value = stats[field];
             const className = value == null ? "missing" : field === "games" ? (value === 0 ? "games zero" : "games") : "";
             const score = tableCell(row, value == null ? "Unavailable" : whole(value), "td", className);
-            if (field === "games" && stats.partial) {
-              const status = document.createElement("small");
-              status.textContent = "Partial";
-              score.append(" ", status);
-            }
             if (field === "counted" && value != null && stats.bench != null) {
               const bench = document.createElement("i");
               bench.className = "bench-text";

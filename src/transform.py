@@ -147,6 +147,8 @@ def gameweeks(history, events):
 def pick_points(points, multiplier):
     """A player's raw fantasy points and their contribution to the Team."""
     scored = x10(points) if points is not None else None
+    if multiplier == 0:
+        return scored, 0
     counted = x10(points * multiplier) if points is not None and multiplier is not None else None
     return scored, counted
 
