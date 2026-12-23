@@ -146,7 +146,9 @@ def gameweeks(history, events):
 
 def pick_points(points, multiplier):
     """A player's raw fantasy points and their contribution to the Team."""
-    return x10(points), x10(points * multiplier)
+    scored = x10(points) if points is not None else None
+    counted = x10(points * multiplier) if points is not None and multiplier is not None else None
+    return scored, counted
 
 
 def build_breakdown(history, events, day_picks, day_live, bootstrap):
@@ -274,8 +276,7 @@ def build_player_performance(entry, history, events, day_picks, day_live, bootst
                 games = games_played(element)
                 multiplier = pick.get("multiplier")
                 position = pick.get("position")
-                scored = x10(points) if points is not None else None
-                counted = x10(points * multiplier) if points is not None and multiplier is not None else None
+                scored, counted = pick_points(points, multiplier)
                 bench = scored if position is not None and position > 5 and multiplier == 0 and (games or scored) else None
                 stats = {"games": games, "scored": scored, "counted": counted, "bench": bench}
                 # Season totals keep known stats from incomplete Gameweeks.

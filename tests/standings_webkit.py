@@ -32,13 +32,15 @@ def check_player_performance(page, width):
     headers = performance.get_by_role("columnheader")
     expect(headers.nth(1)).to_have_text("Totals")
     expect(headers.nth(2)).to_have_text("GW25 In progress")
-    starter = performance.locator("tbody").filter(has=page.get_by_role("rowheader", name="Zulu Starter"))
-    expect(starter.locator(".metric-row td:nth-child(2)")).to_have_text(["3", "38.5", "31.5 7"])
-    expect(starter.get_by_role("cell", name="31.5 points counted, 7 bench points")).to_be_visible()
-    former = performance.locator("tbody").filter(has=page.get_by_role("rowheader", name="Alpha Former"))
-    expect(former.locator(".metric-row td:nth-child(2)")).to_have_text(["2 Partial", "16.5", "4.5 12"])
-    missing = performance.locator("tbody").filter(has=page.get_by_role("rowheader", name="Mango Bench"))
-    expect(missing.locator(".metric-row td:nth-child(2)").first).to_have_text("Unavailable")
+
+    def total_cells(player):
+        name = page.get_by_role("rowheader", name=player, exact=True)
+        return performance.locator("tbody").filter(has=name).locator(".metric-row td:nth-child(2)")
+
+    expect(total_cells("Zulu Starter")).to_have_text(["3", "38.5", "31.5 7"])
+    expect(performance.get_by_role("cell", name="31.5 points counted, 7 bench points")).to_be_visible()
+    expect(total_cells("Alpha Former")).to_have_text(["2 Partial", "16.5", "4.5 12"])
+    expect(total_cells("Mango Bench").first).to_have_text("Unavailable")
 
     scroll = page.get_by_role("region", name="Player performance, scroll for earlier Gameweeks")
     pinned = performance.get_by_role("columnheader", name="Player / metric")
