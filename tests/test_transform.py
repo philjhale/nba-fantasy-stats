@@ -397,14 +397,19 @@ class PlayerPerformance(unittest.TestCase):
         self.assertTrue(weeks[0]["missing_picks"])
         self.assertFalse(weeks[1]["missing_picks"])
         players = {p["name"]: p for p in performance["players"]}
-        self.assertEqual(players["A"]["scored_total"], {"points": 10.5, "partial": True})
-        self.assertEqual(players["D"]["scored_total"], {"points": None, "partial": True})
+        self.assertEqual(players["A"]["totals"],
+                         {"games": 1, "scored": 10.5, "counted": 21.0, "bench": None, "partial": True})
+        self.assertEqual(players["D"]["totals"],
+                         {"games": None, "scored": None, "counted": None, "bench": None, "partial": True})
 
-    def test_totals_scored_points_across_completed_gamedays_on_the_team(self):
+    def test_totals_stats_across_completed_gamedays_on_the_team(self):
         players = {p["name"]: p for p in self.build()["players"]}
-        self.assertEqual(players["A"]["scored_total"], {"points": 33.5, "partial": False})
-        self.assertEqual(players["B"]["scored_total"], {"points": 8.0, "partial": False})
-        self.assertEqual(players["C"]["scored_total"], {"points": 0.0, "partial": False})
+        self.assertEqual(players["A"]["totals"],
+                         {"games": 2, "scored": 33.5, "counted": 21.0, "bench": 23.0, "partial": False})
+        self.assertEqual(players["B"]["totals"],
+                         {"games": 3, "scored": 8.0, "counted": 9.0, "bench": -1.0, "partial": False})
+        self.assertEqual(players["C"]["totals"],
+                         {"games": 0, "scored": 0.0, "counted": 0.0, "bench": None, "partial": False})
 
     def test_current_players_follow_manager_lineup_before_former_players(self):
         players = self.build()["players"]

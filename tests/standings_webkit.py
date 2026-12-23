@@ -29,10 +29,16 @@ def check_player_performance(page, width):
     bench = performance.get_by_role("cell", name="21 points counted, 7 bench points")
     expect(bench.locator("i")).to_have_text("7")
     expect(bench.locator("i")).to_have_css("font-style", "italic")
-    total = performance.get_by_role("rowheader", name="Points scored Total 38.5")
-    expect(total).to_be_visible()
-    expect(performance.get_by_role("rowheader", name="Points scored Partial total 16.5")).to_be_visible()
-    expect(performance.get_by_role("rowheader", name="Points scored Total unavailable")).to_be_visible()
+    headers = performance.get_by_role("columnheader")
+    expect(headers.nth(1)).to_have_text("Totals")
+    expect(headers.nth(2)).to_have_text("GW25 In progress")
+    starter = performance.locator("tbody").filter(has=page.get_by_role("rowheader", name="Zulu Starter"))
+    expect(starter.locator(".metric-row td:nth-child(2)")).to_have_text(["3", "38.5", "31.5 7"])
+    expect(starter.get_by_role("cell", name="31.5 points counted, 7 bench points")).to_be_visible()
+    former = performance.locator("tbody").filter(has=page.get_by_role("rowheader", name="Alpha Former"))
+    expect(former.locator(".metric-row td:nth-child(2)")).to_have_text(["2 Partial", "16.5", "4.5 12"])
+    missing = performance.locator("tbody").filter(has=page.get_by_role("rowheader", name="Mango Bench"))
+    expect(missing.locator(".metric-row td:nth-child(2)").first).to_have_text("Unavailable")
 
     scroll = page.get_by_role("region", name="Player performance, scroll for earlier Gameweeks")
     pinned = performance.get_by_role("columnheader", name="Player / metric")
@@ -40,7 +46,6 @@ def check_player_performance(page, width):
     scroll.evaluate("(region) => region.scrollLeft = 500")
     assert scroll.evaluate("(region) => region.scrollLeft") == 500
     assert abs(pinned.bounding_box()["x"] - start) <= 1
-    assert abs(total.bounding_box()["x"] - start) <= 1
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     page.get_by_role("combobox", name="Team", exact=True).select_option(index=1)
     expect(page.get_by_text("Player performance is unavailable.")).to_be_visible()
@@ -70,10 +75,9 @@ def check_standings():
                 }},
                 {"name": "Apple Bench", "current": True, "weeks": {}},
                 {"name": "Former Player", "current": False, "weeks": {}},
-                {"name": "Alpha Former", "current": False, "scored_total": {"points": 16.5, "partial": True}, "weeks": {
-                    5: {"games": 1, "scored": 12, "counted": 0, "bench": 12},
-                    4: None,
-                }},
+                {"name": "Alpha Former", "current": False,
+                 "totals": {"games": 2, "scored": 16.5, "counted": 4.5, "bench": 12, "partial": True},
+                 "weeks": {5: {"games": 1, "scored": 12, "counted": 0, "bench": 12}, 4: None}},
             ],
         },
     )

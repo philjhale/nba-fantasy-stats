@@ -79,10 +79,9 @@
   .performance { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }
   .performance .pinned { position: sticky; left: 0; z-index: 1; width: 8rem; max-width: 8rem; min-width: 8rem; border-right: 1px solid var(--line); overflow-wrap: anywhere; }
   .performance :is(th, td):not(.pinned) { min-width: 4.75rem; text-align: center; }
-  .performance thead small { display: block; color: var(--accent); font-weight: 500; white-space: nowrap; }
+  .performance small { display: block; color: var(--accent); font-weight: 500; white-space: nowrap; }
   .performance .metric-row > * { padding-block: 4px; border-right: 1px solid var(--line); }
   .performance .metric-row th { background: var(--surface); color: var(--muted); font-size: .75rem; font-weight: 500; }
-  .performance .scored-total { display: block; color: var(--ink); }
   .performance .player-name > * { background: var(--subtle); }
   .performance .current-player th { color: var(--accent); }
   .performance .games { background: var(--subtle); font-weight: 700; }
@@ -376,12 +375,21 @@ fetch("data.json").then(r => r.json()).then(data => {
     line("Day score", d => whole(d.points)).lastChild.textContent = whole(w.points);
   };
   gwPicker.onchange = renderWeek;
-  const scoredTotalFromWeeks = weeklyStats => {
+  const performanceTotalsFromWeeks = (weeklyStats, scoredTotal) => {
     const partial = weeklyStats.includes(null);
     const available = weeklyStats.filter(stats => stats != null);
-    if (partial && !available.length) return { points: null, partial };
-    const sum = available.reduce((total, stats) => total + stats.scored, 0);
-    return { points: Number(sum.toFixed(1)), partial };
+    const sum = field => {
+      const values = available.map(stats => stats[field]).filter(value => value != null);
+      if (!values.length) return partial || field === "bench" ? null : 0;
+      return Number(values.reduce((total, value) => total + value, 0).toFixed(1));
+    };
+    return {
+      games: sum("games"),
+      scored: scoredTotal ? scoredTotal.points : sum("scored"),
+      counted: sum("counted"),
+      bench: sum("bench"),
+      partial: partial || Boolean(scoredTotal?.partial),
+    };
   };
   const showPerformance = performance => {
     const table = document.getElementById("performance");
@@ -396,6 +404,7 @@ fetch("data.json").then(r => r.json()).then(data => {
     const weeks = [...performance.weeks].reverse();
     const headings = table.createTHead().insertRow();
     tableCell(headings, "Player / metric", "th", "pinned", "col");
+    tableCell(headings, "Totals", "th", "", "col");
     weeks.forEach(week => {
       const heading = tableCell(headings, "GW" + week.gameweek, "th", "", "col");
       if (week.in_progress) {
@@ -413,27 +422,21 @@ fetch("data.json").then(r => r.json()).then(data => {
       const group = table.createTBody().insertRow();
       group.className = "group";
       tableCell(group, label, "th", "pinned", "rowgroup");
-      tableCell(group, "").colSpan = weeks.length;
+      tableCell(group, "").colSpan = weeks.length + 1;
       for (const player of players) {
         const weeklyStats = weeks.map(week => week.missing_picks ? null : player.weeks[week.gameweek]);
+        const totals = player.totals ?? performanceTotalsFromWeeks(weeklyStats, player.scored_total);
+        const columns = [metrics.every(([, field]) => totals[field] == null) ? null : totals, ...weeklyStats];
         const body = table.createTBody();
         const heading = body.insertRow();
         heading.className = current ? "player-name current-player" : "player-name";
         tableCell(heading, player.name, "th", "pinned", "rowgroup");
-        tableCell(heading, "").colSpan = weeks.length;
+        tableCell(heading, "").colSpan = columns.length;
         for (const [label, field] of metrics) {
           const row = body.insertRow();
           row.className = "metric-row";
-          const metric = tableCell(row, label, "th", "pinned", "row");
-          if (field === "scored") {
-            const { points, partial } = player.scored_total ?? scoredTotalFromWeeks(weeklyStats);
-            const total = document.createElement("strong");
-            total.className = "scored-total";
-            total.textContent = points == null ? "Total unavailable" :
-              `${partial ? "Partial total" : "Total"} ${whole(points)}`;
-            metric.append(" ", total);
-          }
-          for (const stats of weeklyStats) {
+          tableCell(row, label, "th", "pinned", "row");
+          for (const stats of columns) {
             if (stats == null) {
               if (field === "games") {
                 const status = stats === null ? "Unavailable" : "Off roster";
@@ -442,9 +445,14 @@ fetch("data.json").then(r => r.json()).then(data => {
               continue;
             }
             const value = stats[field];
-            const className = field === "games" ? (value === 0 ? "games zero" : "games") : "";
-            const score = tableCell(row, whole(value), "td", className);
-            if (field === "counted" && stats.bench != null) {
+            const className = value == null ? "missing" : field === "games" ? (value === 0 ? "games zero" : "games") : "";
+            const score = tableCell(row, value == null ? "Unavailable" : whole(value), "td", className);
+            if (field === "games" && stats.partial) {
+              const status = document.createElement("small");
+              status.textContent = "Partial";
+              score.append(" ", status);
+            }
+            if (field === "counted" && value != null && stats.bench != null) {
               const bench = document.createElement("i");
               bench.className = "bench-text";
               bench.textContent = whole(stats.bench);
