@@ -706,10 +706,13 @@ Promise.resolve(sampleData).then(data => {
     }
   };
   const showPerformance = team => {
-    const groups = [true, false].map(current => ({
-      current, label: current ? "Current roster" : "Former players",
-      players: team.performance.filter(p => p.current === current).sort((a, b) => a.name.localeCompare(b.name))
-    }));
+    const currentPlayers = new Map(team.performance.filter(p => p.current).map(p => [p.name, p]));
+    const groups = [
+      {current: true, label: "Current roster",
+        players: [...team.lineup.starters, ...team.lineup.bench].map(p => currentPlayers.get(p.name))},
+      {current: false, label: "Former players",
+        players: team.performance.filter(p => !p.current).sort((a, b) => a.name.localeCompare(b.name))}
+    ];
     const weeks = [...team.gameweeks].reverse();
     table.replaceChildren();
     table.className = "table performance " + {A: "stacked", B: "columns", C: "timeline"}[variant];
