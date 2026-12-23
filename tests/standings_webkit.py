@@ -29,6 +29,9 @@ def check_player_performance(page, width):
     bench = performance.get_by_role("cell", name="21 points counted, 7 bench points")
     expect(bench.locator("i")).to_have_text("7")
     expect(bench.locator("i")).to_have_css("font-style", "italic")
+    expect(performance.get_by_role("rowheader", name="Points scored Total 38.5")).to_be_visible()
+    expect(performance.get_by_role("rowheader", name="Points scored Partial total 12")).to_be_visible()
+    expect(performance.get_by_role("rowheader", name="Points scored Total unavailable")).to_be_visible()
 
     scroll = page.get_by_role("region", name="Player performance, scroll for earlier Gameweeks")
     pinned = performance.get_by_role("columnheader", name="Player / metric")
@@ -36,6 +39,8 @@ def check_player_performance(page, width):
     scroll.evaluate("(region) => region.scrollLeft = 500")
     assert scroll.evaluate("(region) => region.scrollLeft") == 500
     assert abs(pinned.bounding_box()["x"] - start) <= 1
+    total = performance.get_by_role("rowheader", name="Points scored Total 38.5")
+    assert abs(total.bounding_box()["x"] - start) <= 1
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     page.get_by_role("combobox", name="Team", exact=True).select_option(index=1)
     expect(page.get_by_text("Player performance is unavailable.")).to_be_visible()
@@ -57,13 +62,18 @@ def check_standings():
             "players": [
                 {"name": "Zulu Starter", "current": True, "weeks": {
                     25: {"games": 2, "scored": 28, "counted": 21, "bench": 7},
-                    24: {"games": 0, "scored": 0, "counted": 0, "bench": None},
+                    24: {"games": 1, "scored": 10.5, "counted": 10.5, "bench": None},
+                    23: {"games": 0, "scored": 0, "counted": 0, "bench": None},
+                }},
+                {"name": "Mango Bench", "current": True, "weeks": {
                     23: None,
                 }},
-                {"name": "Mango Bench", "current": True, "weeks": {}},
                 {"name": "Apple Bench", "current": True, "weeks": {}},
                 {"name": "Former Player", "current": False, "weeks": {}},
-                {"name": "Alpha Former", "current": False, "weeks": {}},
+                {"name": "Alpha Former", "current": False, "weeks": {
+                    5: {"games": 1, "scored": 12, "counted": 0, "bench": 12},
+                    4: None,
+                }},
             ],
         },
     )

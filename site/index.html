@@ -82,6 +82,7 @@
   .performance thead small { display: block; color: var(--accent); font-weight: 500; white-space: nowrap; }
   .performance .metric-row > * { padding-block: 4px; border-right: 1px solid var(--line); }
   .performance .metric-row th { background: var(--surface); color: var(--muted); font-size: .75rem; font-weight: 500; }
+  .performance .scored-total { display: block; color: var(--ink); }
   .performance .player-name > * { background: var(--subtle); }
   .performance .current-player th { color: var(--accent); }
   .performance .games { background: var(--subtle); font-weight: 700; }
@@ -407,6 +408,7 @@ fetch("data.json").then(r => r.json()).then(data => {
       tableCell(group, label, "th", "pinned", "rowgroup");
       tableCell(group, "").colSpan = weeks.length;
       for (const player of players) {
+        const weeklyStats = weeks.map(week => week.missing_picks ? null : player.weeks[week.gameweek]);
         const body = table.createTBody();
         const heading = body.insertRow();
         heading.className = current ? "player-name current-player" : "player-name";
@@ -415,12 +417,21 @@ fetch("data.json").then(r => r.json()).then(data => {
         for (const [label, field] of metrics) {
           const row = body.insertRow();
           row.className = "metric-row";
-          tableCell(row, label, "th", "pinned", "row");
-          for (const week of weeks) {
-            const stats = player.weeks[week.gameweek];
-            if (week.missing_picks || stats == null) {
+          const metric = tableCell(row, label, "th", "pinned", "row");
+          if (field === "scored") {
+            const availableStats = weeklyStats.filter(stats => stats != null);
+            const incomplete = weeklyStats.includes(null);
+            const sum = availableStats.reduce((total, stats) => total + stats.scored, 0);
+            const total = document.createElement("strong");
+            total.className = "scored-total";
+            total.textContent = incomplete && !availableStats.length ? "Total unavailable" :
+              `${incomplete ? "Partial total" : "Total"} ${whole(Number(sum.toFixed(1)))}`;
+            metric.append(" ", total);
+          }
+          for (const stats of weeklyStats) {
+            if (stats == null) {
               if (field === "games") {
-                const status = week.missing_picks || stats === null ? "Unavailable" : "Off roster";
+                const status = stats === null ? "Unavailable" : "Off roster";
                 tableCell(row, status, "td", "missing").rowSpan = metrics.length;
               }
               continue;
