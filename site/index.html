@@ -334,7 +334,9 @@ fetch("data.json").then(r => r.json()).then(data => {
       w.days.forEach((_, di) => {
         const p = r.days[di];
         if (!p) return cell(tr, "-", "td", "out");
-        cell(tr, whole(p.starter ? p.counted : p.points), "td", p.starter ? "" : "bench");
+        const points = whole(p.starter ? p.counted : p.points);
+        const doubled = p.starter && p.captain && p.points !== 0 && p.counted === 2 * p.points;
+        cell(tr, doubled ? `${points} (C)` : points, "td", p.starter ? "" : "bench");
       });
       cell(tr, whole(r.total), "td", "tot");
     });
