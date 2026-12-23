@@ -348,7 +348,7 @@ class Breakdown(unittest.TestCase):
 
 
 class PlayerPerformance(unittest.TestCase):
-    def build(self, missing_picks=False):
+    def build(self, missing_picks=False, transfers=()):
         entry = json.loads((FIX / "entry-12113.json").read_text())
         entry.update(started_event=1, current_event=4)
         bootstrap = {"elements": [{"id": 1, "web_name": "A"}, {"id": 2, "web_name": "B"},
@@ -361,7 +361,7 @@ class PlayerPerformance(unittest.TestCase):
             2: {"picks": [pick(1, 6, 0), pick(2)],
                 "automatic_subs": [{"element_in": 2, "element_out": 1}]},
             3: {"picks": [pick(1), pick(2, 6, 0), pick(4)]},
-            4: {"picks": [pick(1), pick(2, 6, 0), pick(4)]},
+            4: {"picks": [pick(1), pick(2, 6, 0), pick(4), pick(6)]},
         }
         if missing_picks:
             del picks[2]
@@ -374,22 +374,33 @@ class PlayerPerformance(unittest.TestCase):
         history = {"current": [day(1, 210), day(2, 90), day(3, 0), day(4, 500)]}
         return build_page_data(
             {"12113": entry}, "x", bootstrap=bootstrap, histories={"12113": history}, events=gameday_events(),
-            day_picks={"12113": picks}, day_live=live,
+            day_picks={"12113": picks}, day_live=live, transfers={"12113": transfers},
         )["teams"][0]["performance"]
 
     def test_counts_actual_appearances_and_final_lineup_points(self):
         performance = self.build()
         self.assertEqual([(w["gameweek"], w["in_progress"]) for w in performance["weeks"]], [(1, False), (2, True)])
         players = {p["name"]: p for p in performance["players"]}
-        self.assertEqual({name for name, p in players.items() if p["current"]}, {"A", "B", "D"})
+        self.assertEqual({name for name, p in players.items() if p["current"]}, {"A", "B", "D", "Player 6"})
         self.assertEqual(players["A"]["weeks"][1], {"games": 2, "scored": 33.5, "counted": 21.0, "bench": 23.0})
         self.assertEqual(players["A"]["weeks"][2], {"games": 0, "scored": 0, "counted": 0, "bench": None})
         self.assertEqual(players["B"]["weeks"][1], {"games": 2, "scored": 9.0, "counted": 9.0, "bench": 0.0})
         self.assertEqual(players["B"]["weeks"][2]["bench"], -1.0)
         self.assertNotIn(2, players["C"]["weeks"])
         self.assertIsNone(players["D"]["weeks"][2])
+        self.assertEqual(players["Player 6"]["weeks"][2], {"games": 0, "scored": 0, "counted": 0, "bench": None})
 
     def test_missing_completed_picks_leave_the_gameweek_unavailable(self):
         weeks = self.build(missing_picks=True)["weeks"]
         self.assertTrue(weeks[0]["missing_picks"])
         self.assertFalse(weeks[1]["missing_picks"])
+
+    def test_includes_a_player_traded_in_and_out_between_lineups(self):
+        transfers = [
+            {"event": 2, "element_in": 1, "element_out": 5, "time": "2026-12-06T10:00:00Z"},
+            {"event": 2, "element_in": 5, "element_out": 3, "time": "2026-12-06T09:00:00Z"},
+        ]
+        players = self.build(transfers=transfers)["players"]
+        player = next(p for p in players if p["name"] == "Player 5")
+        self.assertFalse(player["current"])
+        self.assertEqual(player["weeks"], {1: {"games": 0, "scored": 0, "counted": 0, "bench": None}})

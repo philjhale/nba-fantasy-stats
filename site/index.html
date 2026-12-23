@@ -305,6 +305,14 @@ fetch("data.json").then(r => r.json()).then(data => {
     document.getElementById("value-now").textContent = vs.at(-1).toFixed(1);
     document.getElementById("value-range").textContent = `Start ${vs[0].toFixed(1)}, low ${lo.toFixed(1)}, high ${hi.toFixed(1)}.`;
   };
+  const tableCell = (row, value, tag = "td", className = "", scope = "") => {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    node.className = className;
+    if (scope) node.scope = scope;
+    row.append(node);
+    return node;
+  };
   const gwPicker = document.getElementById("gw-picker");
   let breakdown = [];
   const showScores = weeks => {
@@ -340,15 +348,14 @@ fetch("data.json").then(r => r.json()).then(data => {
       r.days[di] = p;
       r.total += p.counted;
     }));
-    const cell = (tr, text, tag = "td", cls = "") => { const c = document.createElement(tag); c.textContent = text; c.className = cls; tr.append(c); return c; };
     const head = tbl.createTHead().insertRow();
-    cell(head, "Player", "th");
-    w.days.forEach(d => cell(head, "D" + d.day, "th"));
-    cell(head, "Total", "th", "tot");
+    tableCell(head, "Player", "th");
+    w.days.forEach(d => tableCell(head, "D" + d.day, "th"));
+    tableCell(head, "Total", "th", "tot");
     const body = tbl.createTBody();
     [...rows.values()].sort((a, b) => b.total - a.total).forEach(r => {
       const tr = body.insertRow();
-      const name = cell(tr, r.name);
+      const name = tableCell(tr, r.name);
       if (r.captain) { const b = document.createElement("span"); b.className = "cap"; b.textContent = "C"; name.append(b); }
       const seen = w.days.map((_, di) => !!r.days[di]);
       const first = seen.indexOf(true), last = seen.lastIndexOf(true);
@@ -357,13 +364,13 @@ fetch("data.json").then(r => r.json()).then(data => {
       if (last < w.days.length - 1) mv("Out D" + w.days[last + 1].day, "negative");
       w.days.forEach((_, di) => {
         const p = r.days[di];
-        if (!p) return cell(tr, "-", "td", "out");
-        cell(tr, whole(p.starter ? p.counted : p.points), "td", p.starter ? "" : "bench");
+        if (!p) return tableCell(tr, "-", "td", "out");
+        tableCell(tr, whole(p.starter ? p.counted : p.points), "td", p.starter ? "" : "bench");
       });
-      cell(tr, whole(r.total), "td", "tot");
+      tableCell(tr, whole(r.total), "td", "tot");
     });
     const foot = tbl.createTFoot();
-    const line = (label, f, cls = "") => { const tr = foot.insertRow(); cell(tr, label, "th"); w.days.forEach(d => cell(tr, f(d), "th")); cell(tr, cls, "th", "tot"); return tr; };
+    const line = (label, f, cls = "") => { const tr = foot.insertRow(); tableCell(tr, label, "th"); w.days.forEach(d => tableCell(tr, f(d), "th")); tableCell(tr, cls, "th", "tot"); return tr; };
     if (cost) line("Trade cost", d => d.trade_cost ? "-" + whole(d.trade_cost) : "");
     line("Day score", d => whole(d.points)).lastChild.textContent = whole(w.points);
   };
@@ -379,18 +386,10 @@ fetch("data.json").then(r => r.json()).then(data => {
     if (!available) return;
 
     const weeks = [...performance.weeks].reverse();
-    const cell = (row, value, tag = "td", className = "", scope = "") => {
-      const node = document.createElement(tag);
-      node.textContent = value;
-      node.className = className;
-      if (scope) node.scope = scope;
-      row.append(node);
-      return node;
-    };
     const headings = table.createTHead().insertRow();
-    cell(headings, "Player / metric", "th", "pinned", "col");
+    tableCell(headings, "Player / metric", "th", "pinned", "col");
     weeks.forEach(week => {
-      const heading = cell(headings, "GW" + week.gameweek, "th", "", "col");
+      const heading = tableCell(headings, "GW" + week.gameweek, "th", "", "col");
       if (week.in_progress) {
         const status = document.createElement("small");
         status.textContent = "In progress";
@@ -404,30 +403,30 @@ fetch("data.json").then(r => r.json()).then(data => {
       if (!players.length) continue;
       const group = table.createTBody().insertRow();
       group.className = "group";
-      cell(group, label, "th", "pinned", "rowgroup");
-      cell(group, "").colSpan = weeks.length;
+      tableCell(group, label, "th", "pinned", "rowgroup");
+      tableCell(group, "").colSpan = weeks.length;
       for (const player of players) {
         const body = table.createTBody();
         const heading = body.insertRow();
         heading.className = current ? "player-name current-player" : "player-name";
-        cell(heading, player.name, "th", "pinned", "rowgroup");
-        cell(heading, "").colSpan = weeks.length;
+        tableCell(heading, player.name, "th", "pinned", "rowgroup");
+        tableCell(heading, "").colSpan = weeks.length;
         for (const [label, field] of metrics) {
           const row = body.insertRow();
           row.className = "metric-row";
-          cell(row, label, "th", "pinned", "row");
+          tableCell(row, label, "th", "pinned", "row");
           for (const week of weeks) {
             const stats = player.weeks[week.gameweek];
             if (week.missing_picks || stats == null) {
               if (field === "games") {
                 const status = week.missing_picks || stats === null ? "Unavailable" : "Off roster";
-                cell(row, status, "td", "missing").rowSpan = metrics.length;
+                tableCell(row, status, "td", "missing").rowSpan = metrics.length;
               }
               continue;
             }
             const value = stats[field];
             const className = field === "games" ? (value === 0 ? "games zero" : "games") : "";
-            const score = cell(row, whole(value), "td", className);
+            const score = tableCell(row, whole(value), "td", className);
             if (field === "counted" && stats.bench != null) {
               const bench = document.createElement("i");
               bench.className = "bench-text";
@@ -454,37 +453,36 @@ fetch("data.json").then(r => r.json()).then(data => {
       const replacements = bench.filter(p => p.next?.[i]).slice(0, 5 - scheduledStarters.length);
       return new Set([...scheduledStarters, ...replacements]);
     });
-    const cell = (tr, text, tag = "td", cls = "") => { const c = document.createElement(tag); c.textContent = text; c.className = cls; tr.append(c); return c; };
     const head = tbl.createTHead().insertRow();
-    ["Player", ...days, "Games"].forEach(h => { cell(head, h, "th").scope = "col"; });
+    ["Player", ...days, "Games"].forEach(h => { tableCell(head, h, "th").scope = "col"; });
     [["Starters", starters], ["Bench", bench]].forEach(([label, players]) => {
       const body = tbl.createTBody();
       const group = body.insertRow();
       group.className = "group";
-      cell(group, label, "th").scope = "rowgroup";
-      cell(group, "").colSpan = days.length + 1;
+      tableCell(group, label, "th").scope = "rowgroup";
+      tableCell(group, "").colSpan = days.length + 1;
       players.forEach(p => {
         const tr = body.insertRow();
-        cell(tr, p.name, "th").scope = "row";
+        tableCell(tr, p.name, "th").scope = "row";
         days.forEach((_, i) => {
           const opponent = p.next?.[i];
           if (!opponent) {
-            cell(tr, "-", "td", "none").setAttribute("aria-label", "No scheduled game");
+            tableCell(tr, "-", "td", "none").setAttribute("aria-label", "No scheduled game");
             return;
           }
           const counts = projected[i].has(p);
-          cell(tr, counts ? `✓ ${opponent}` : opponent, "td", counts ? "projected" : "reserve")
+          tableCell(tr, counts ? `✓ ${opponent}` : opponent, "td", counts ? "projected" : "reserve")
             .setAttribute("aria-label", `${opponent}, ${counts ? "projected to count" : "scheduled reserve"}`);
         });
-        cell(tr, p.next?.filter(Boolean).length ?? 0);
+        tableCell(tr, p.next?.filter(Boolean).length ?? 0);
       });
     });
     const foot = tbl.createTFoot();
     const total = (label, count) => {
       const tr = foot.insertRow();
-      cell(tr, label, "th").scope = "row";
-      days.forEach((_, i) => cell(tr, count(i)));
-      cell(tr, "");
+      tableCell(tr, label, "th").scope = "row";
+      days.forEach((_, i) => tableCell(tr, count(i)));
+      tableCell(tr, "");
     };
     total("Fixture (scoring)", i => projected[i].size);
     total("Fixture (not scoring)", i => scheduled[i] - projected[i].size);
